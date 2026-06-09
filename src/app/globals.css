@@ -1,26 +1,106 @@
 @import "tailwindcss";
 
+/* 6. Sophisticated Bistro is the default theme in :root */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: 222 47% 11%;          /* #0F172A */
+  --primary: 25 95% 53%;             /* #F97316 */
+  --primary-foreground: 0 0% 100%;    /* #FFFFFF (White text) */
+  --text: 210 40% 96%;                /* #F1F5F9 */
+  --accent: 27 82% 95%;               /* #FDF2E9 */
+}
+
+[data-theme="midnight"] {
+  --background: 220 10% 11%;          /* #1A1C20 */
+  --primary: 46 65% 52%;             /* #D4AF37 */
+  --primary-foreground: 220 10% 11%;  /* #1A1C20 (Dark text) */
+  --text: 210 29% 98%;                /* #F9FAFB */
+  --accent: 0 0% 20%;                 /* #333333 */
+}
+
+[data-theme="minimalist"] {
+  --background: 0 0% 100%;            /* #FFFFFF */
+  --primary: 21 90% 48%;              /* #EA580C */
+  --primary-foreground: 0 0% 100%;    /* #FFFFFF (White text) */
+  --text: 215 28% 17%;                /* #1F2937 */
+  --accent: 222 47% 11%;              /* #0F172A */
+}
+
+[data-theme="earthy"] {
+  --background: 60 15% 97%;           /* #FAFAF7 */
+  --primary: 0 61% 48%;               /* #C53030 */
+  --primary-foreground: 0 0% 100%;    /* #FFFFFF (White text) */
+  --text: 17 18% 15%;                 /* #2D231F */
+  --accent: 20 6% 90%;                /* #E7E5E4 */
+}
+
+[data-theme="gastropub"] {
+  --background: 198 13% 20%;          /* #2C3539 */
+  --primary: 23 65% 57%;              /* #D77F4A */
+  --primary-foreground: 60 30% 99%;   /* #FDFDFA (White text) */
+  --text: 60 30% 99%;                 /* #FDFDFA */
+  --accent: 0 0% 63%;                 /* #A0A0A0 */
+}
+
+[data-theme="coastal"] {
+  --background: 39 85% 95%;           /* #FDF5E6 */
+  --primary: 36 100% 65%;             /* #FFB74D */
+  --primary-foreground: 34 38% 18%;   /* #3E2F1C (Dark text) */
+  --text: 34 38% 18%;                 /* #3E2F1C */
+  --accent: 210 100% 50%;             /* #007FFF */
+}
+
+[data-theme="bistro"] {
+  --background: 222 47% 11%;          /* #0F172A */
+  --primary: 25 95% 53%;             /* #F97316 */
+  --primary-foreground: 0 0% 100%;    /* #FFFFFF (White text) */
+  --text: 210 40% 96%;                /* #F1F5F9 */
+  --accent: 27 82% 95%;               /* #FDF2E9 */
+}
+
+[data-theme="artisan"] {
+  --background: 60 15% 98%;           /* #FBFBF8 */
+  --primary: 143 64% 24%;             /* #166534 */
+  --primary-foreground: 60 15% 98%;   /* #FBFBF8 (White text) */
+  --text: 221 39% 11%;                /* #111827 */
+  --accent: 38 92% 50%;               /* #F59E0B */
+}
+
+[data-theme="urban"] {
+  --background: 215 28% 17%;          /* #1F2937 */
+  --primary: 0 100% 71%;              /* #FF6B6B */
+  --primary-foreground: 215 28% 17%;  /* #1F2937 (Dark text) */
+  --text: 218 11% 91%;                /* #E5E7EB */
+  --accent: 215 19% 27%;              /* #374151 */
+}
+
+[data-theme="farm"] {
+  --background: 60 50% 97%;           /* #FDFDF3 */
+  --primary: 0 61% 48%;               /* #C53030 */
+  --primary-foreground: 60 50% 97%;   /* #FDFDF3 (White text) */
+  --text: 17 18% 15%;                 /* #2D231F */
+  --accent: 222 47% 11%;              /* #0F172A */
+}
+
+[data-theme="jewel"] {
+  --background: 170 100% 15%;         /* #004D40 */
+  --primary: 44 70% 57%;              /* #DDB448 */
+  --primary-foreground: 169 100% 10%; /* #00332A (Dark text) */
+  --text: 47 39% 97%;                 /* #FBF9F2 */
+  --accent: 169 100% 10%;             /* #00332A */
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: hsl(var(--background));
+  --color-text: hsl(var(--text));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-accent: hsl(var(--accent));
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
