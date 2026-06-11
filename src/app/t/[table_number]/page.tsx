@@ -21,9 +21,9 @@ export default async function TablePage({ params }: PageProps) {
   // 2. Render Sleek, Mobile-First 'Table Not Found' Error UI if table doesn't exist
   if (tableError || !table) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-background text-text">
-        <div className="w-full max-w-md bg-background rounded-2xl shadow-xl border border-text/10 p-8 text-center space-y-6">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-500/10 text-red-500">
+      <main className="flex-1 flex flex-col items-center justify-center py-10 px-4 bg-background text-text overflow-hidden">
+        <div className="w-full max-w-md bg-background rounded-3xl shadow-[0_12px_40px_rgba(0,0,0,0.06)] border border-border-custom p-8 text-center space-y-6 animate-scale-up">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
@@ -40,14 +40,14 @@ export default async function TablePage({ params }: PageProps) {
             </svg>
           </div>
           <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight">Table Not Found</h1>
-            <p className="text-sm text-text/60">
-              The table number <span className="font-semibold text-text">&quot;{table_number}&quot;</span> could not be found or has not been registered.
+            <h1 className="text-2xl font-serif font-black tracking-tight text-primary">Table Not Found</h1>
+            <p className="text-sm text-text/70 leading-relaxed font-sans">
+              The table number <span className="font-semibold text-text font-serif">&quot;{table_number}&quot;</span> could not be found or has not been registered.
             </p>
           </div>
-          <div className="pt-2">
-            <p className="text-xs text-text/50">
-              Please try scanning the QR code on your table again, or ask a member of the restaurant staff for assistance.
+          <div className="pt-2 border-t border-border-custom">
+            <p className="text-xs text-text/50 font-sans leading-relaxed">
+              Please scan the QR code on your table again, or ask a member of the restaurant staff for assistance.
             </p>
           </div>
         </div>
@@ -64,42 +64,31 @@ export default async function TablePage({ params }: PageProps) {
     .maybeSingle();
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-4 bg-background text-text relative overflow-hidden">
-      {/* Background Accent Gradients */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-primary/5 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-primary/5 blur-[120px] pointer-events-none" />
+    <main className="flex-1 flex flex-col items-center justify-between pt-12 pb-8 px-6 bg-black text-white relative overflow-y-auto w-full h-full select-none">
+      {/* Full Screen Glowing Sushi Background */}
+      <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden select-none">
+        {/* Background Image */}
+        <img
+          src="/landing_sushi.png"
+          alt="Premium Sushi Selection Background"
+          className="w-full h-full object-cover opacity-60 mix-blend-screen scale-[1.05] animate-fade-in-slow"
+        />
+        {/* Dark vignettes to ensure readability of text and inputs */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/25 to-black/75" />
+        
+        {/* Ambient Orange Glow overlay centered to make it glow beautifully */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-gradient-to-r from-orange-500/15 to-[#FF5500]/20 blur-[120px] mix-blend-screen" />
+      </div>
 
-      <div className="w-full max-w-md space-y-8 relative z-10">
-        {/* Branding & Table Header */}
-        <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2">
-            <span className="text-2xl font-black text-primary tracking-wider">
-              DineAI
-            </span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-accent/10 text-text/70 font-medium">
-              SaaS
-            </span>
-          </div>
-          
-          <div className="flex flex-col items-center">
-            <div className="px-4 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs font-semibold uppercase tracking-wider mb-2">
-              Dine-In Portal
-            </div>
-            <h1 className="text-3xl font-extrabold tracking-tight">
-              Table {table.table_number}
-            </h1>
-            <div className="flex items-center gap-1.5 mt-2 text-sm text-text/60">
-              <span className={`inline-block w-2.5 h-2.5 rounded-full ${
-                activeSession ? 'bg-emerald-500 animate-pulse' : 'bg-text/30'
-              }`} />
-              <span>
-                {activeSession ? 'Active Session' : 'Ready to Start'}
-              </span>
-            </div>
-          </div>
-        </div>
+      {/* Branding Logo - Text-based premium display styling with Slide-in Down animation */}
+      <div className="flex justify-center w-full animate-slide-down relative z-10 shrink-0">
+        <h1 className="text-4xl font-syne font-extrabold tracking-tight text-white select-none">
+          Dine<span className="text-neutral-200">AI</span>
+        </h1>
+      </div>
 
-        {/* Form Container */}
+      {/* Form Container */}
+      <div className="w-full max-w-sm relative z-10 flex-grow flex flex-col justify-end pb-4">
         <JoinTableForm
           tableNumber={table.table_number}
           tableId={table.id}

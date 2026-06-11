@@ -69,7 +69,7 @@ export const DUMMY_MENU: MenuItem[] = [
     price: 12.00,
     category: 'Desserts',
     description: 'Decadent chocolate cake with a molten center, served with Madagascan vanilla bean gelato.',
-    imageUrl: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/warm_lava_cake.png?v=4',
     popular: true,
   }
 ];

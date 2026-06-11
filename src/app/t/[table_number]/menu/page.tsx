@@ -41,7 +41,7 @@ export default async function MenuPage({ params }: PageProps) {
   return (
     <>
       <MenuClient tableNumber={table_number} sessionId={activeSession.id} />
-      <FloatingCartBar session_id={activeSession.id} menuItems={DUMMY_MENU} />
+      <FloatingCartBar session_id={activeSession.id} menuItems={DUMMY_MENU} tableNumber={table_number} />
     </>
   );
 }

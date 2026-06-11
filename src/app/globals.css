@@ -1,92 +1,23 @@
 @import "tailwindcss";
 
-/* 6. Sophisticated Bistro is the default theme in :root */
+/* 1. Default Theme: Warm Parchment (Light Mode) */
 :root {
-  --background: 222 47% 11%;          /* #0F172A */
-  --primary: 25 95% 53%;             /* #F97316 */
-  --primary-foreground: 0 0% 100%;    /* #FFFFFF (White text) */
-  --text: 210 40% 96%;                /* #F1F5F9 */
-  --accent: 27 82% 95%;               /* #FDF2E9 */
+  --background: 36 33% 97%;          /* #FAF6EE */
+  --text: 30 10% 12%;                /* #201E1B */
+  --primary: 12 74% 41%;             /* #B83A1B (Rust Crimson) */
+  --primary-foreground: 0 0% 100%;    /* #FFFFFF */
+  --accent: 36 20% 90%;              /* #EDE8DD */
+  --border: 30 10% 12% / 0.1;
 }
 
-[data-theme="midnight"] {
-  --background: 220 10% 11%;          /* #1A1C20 */
-  --primary: 46 65% 52%;             /* #D4AF37 */
-  --primary-foreground: 220 10% 11%;  /* #1A1C20 (Dark text) */
-  --text: 210 29% 98%;                /* #F9FAFB */
-  --accent: 0 0% 20%;                 /* #333333 */
-}
-
-[data-theme="minimalist"] {
-  --background: 0 0% 100%;            /* #FFFFFF */
-  --primary: 21 90% 48%;              /* #EA580C */
-  --primary-foreground: 0 0% 100%;    /* #FFFFFF (White text) */
-  --text: 215 28% 17%;                /* #1F2937 */
-  --accent: 222 47% 11%;              /* #0F172A */
-}
-
-[data-theme="earthy"] {
-  --background: 60 15% 97%;           /* #FAFAF7 */
-  --primary: 0 61% 48%;               /* #C53030 */
-  --primary-foreground: 0 0% 100%;    /* #FFFFFF (White text) */
-  --text: 17 18% 15%;                 /* #2D231F */
-  --accent: 20 6% 90%;                /* #E7E5E4 */
-}
-
-[data-theme="gastropub"] {
-  --background: 198 13% 20%;          /* #2C3539 */
-  --primary: 23 65% 57%;              /* #D77F4A */
-  --primary-foreground: 60 30% 99%;   /* #FDFDFA (White text) */
-  --text: 60 30% 99%;                 /* #FDFDFA */
-  --accent: 0 0% 63%;                 /* #A0A0A0 */
-}
-
-[data-theme="coastal"] {
-  --background: 39 85% 95%;           /* #FDF5E6 */
-  --primary: 36 100% 65%;             /* #FFB74D */
-  --primary-foreground: 34 38% 18%;   /* #3E2F1C (Dark text) */
-  --text: 34 38% 18%;                 /* #3E2F1C */
-  --accent: 210 100% 50%;             /* #007FFF */
-}
-
-[data-theme="bistro"] {
-  --background: 222 47% 11%;          /* #0F172A */
-  --primary: 25 95% 53%;             /* #F97316 */
-  --primary-foreground: 0 0% 100%;    /* #FFFFFF (White text) */
-  --text: 210 40% 96%;                /* #F1F5F9 */
-  --accent: 27 82% 95%;               /* #FDF2E9 */
-}
-
-[data-theme="artisan"] {
-  --background: 60 15% 98%;           /* #FBFBF8 */
-  --primary: 143 64% 24%;             /* #166534 */
-  --primary-foreground: 60 15% 98%;   /* #FBFBF8 (White text) */
-  --text: 221 39% 11%;                /* #111827 */
-  --accent: 38 92% 50%;               /* #F59E0B */
-}
-
-[data-theme="urban"] {
-  --background: 215 28% 17%;          /* #1F2937 */
-  --primary: 0 100% 71%;              /* #FF6B6B */
-  --primary-foreground: 215 28% 17%;  /* #1F2937 (Dark text) */
-  --text: 218 11% 91%;                /* #E5E7EB */
-  --accent: 215 19% 27%;              /* #374151 */
-}
-
-[data-theme="farm"] {
-  --background: 60 50% 97%;           /* #FDFDF3 */
-  --primary: 0 61% 48%;               /* #C53030 */
-  --primary-foreground: 60 50% 97%;   /* #FDFDF3 (White text) */
-  --text: 17 18% 15%;                 /* #2D231F */
-  --accent: 222 47% 11%;              /* #0F172A */
-}
-
-[data-theme="jewel"] {
-  --background: 170 100% 15%;         /* #004D40 */
-  --primary: 44 70% 57%;              /* #DDB448 */
-  --primary-foreground: 169 100% 10%; /* #00332A (Dark text) */
-  --text: 47 39% 97%;                 /* #FBF9F2 */
-  --accent: 169 100% 10%;             /* #00332A */
+/* 2. Obsidian Black (Dark Mode) for Menu Page */
+[data-theme="obsidian"] {
+  --background: 240 10% 4%;          /* #0A0A0C */
+  --text: 40 10% 95%;                /* #F7F5F2 */
+  --primary: 12 74% 41%;             /* #B83A1B (Rust Crimson) */
+  --primary-foreground: 0 0% 100%;    /* #FFFFFF */
+  --accent: 240 6% 12%;              /* #1D1D20 */
+  --border: 40 10% 95% / 0.1;
 }
 
 @theme inline {
@@ -95,12 +26,141 @@
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
   --color-accent: hsl(var(--accent));
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-border-custom: hsl(var(--border));
+  --font-serif: var(--font-playfair), Georgia, serif;
+  --font-sans: var(--font-plus-jakarta), sans-serif;
+  --font-syne: var(--font-syne), sans-serif;
 }
 
 body {
   background: var(--color-background);
   color: var(--color-text);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
 }
+
+/* Custom transitions and scrollbar */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* 3. Luxury Zen Entrance Animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes bounceCheck {
+  0% { transform: scale(0.3); opacity: 0; }
+  50% { transform: scale(1.1); }
+  70% { transform: scale(0.9); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-fade-in {
+  animation: fadeIn 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fade-in-slow {
+  animation: fadeIn 4.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-down {
+  opacity: 0;
+  animation: slideDown 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-in-left {
+  opacity: 0;
+  animation: slideInLeft 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-in-right {
+  opacity: 0;
+  animation: slideInRight 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-up {
+  opacity: 0;
+  animation: slideUp 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-scale-up {
+  opacity: 0;
+  animation: scaleUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-bounce-check {
+  opacity: 0;
+  animation: bounceCheck 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* Staggered Delay classes */
+.delay-100 { animation-delay: 100ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; }
+.delay-400 { animation-delay: 400ms; }
+.delay-500 { animation-delay: 500ms; }
+.delay-700 { animation-delay: 700ms; }
+.delay-1000 { animation-delay: 1000ms; }
+.delay-1500 { animation-delay: 1500ms; }
+
