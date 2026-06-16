@@ -19,7 +19,7 @@ const DUMMY_MENU: MenuItem[] = [
     price: 18.99,
     category: 'Mains',
     description: 'Aged beef patty, black truffle butter, caramelized onions, and gruyère cheese on a toasted brioche bun.',
-    imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/truffle_burger.jpg',
     popular: true,
   },
   {
@@ -73,7 +73,7 @@ const DUMMY_MENU: MenuItem[] = [
     price: 12.00,
     category: 'Desserts',
     description: 'Decadent chocolate cake with a molten center, served with Madagascan vanilla bean gelato.',
-    imageUrl: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80',
+    imageUrl: '/warm_lava_cake.png?v=4',
     popular: true,
   }
 ];

@@ -1,5 +1,6 @@
 'use server';
 
+import { createClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '@/utils/supabase/admin';
 
 interface AddToCartParams {
@@ -55,3 +56,314 @@ export async function addToCart({
     return { success: false, error: 'An unexpected server error occurred.' };
   }
 }
+
+export async function placeOrder(session_id: string, guest_token: string) {
+  try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !supabaseServiceRoleKey) {
+      throw new Error('Supabase URL or Service Role Key is missing.');
+    }
+
+    // Initialize the Supabase admin client
+    const supabaseAdminClient = createClient(supabaseUrl, supabaseServiceRoleKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+
+    // Verify the guest_token exists in the guests table for this session_id
+    const { data: guest, error: guestError } = await supabaseAdminClient
+      .from('guests')
+      .select('id')
+      .eq('session_id', session_id)
+      .eq('guest_token', guest_token)
+      .maybeSingle();
+
+    if (guestError) {
+      console.error('Error verifying guest:', guestError);
+      return { success: false, error: 'Verification failed.' };
+    }
+
+    if (!guest) {
+      return { success: false, error: 'Guest session not found.' };
+    }
+
+    // Execute an UPDATE query on cart_items: set status = 'ordered' where session_id = session_id and status = 'added'
+    const { error: updateError } = await supabaseAdminClient
+      .from('cart_items')
+      .update({ status: 'ordered' })
+      .eq('session_id', session_id)
+      .eq('status', 'added');
+
+    if (updateError) {
+      console.error('Error updating cart items status:', updateError);
+      return { success: false, error: 'Failed to place order.' };
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.error('Unhandled error in placeOrder action:', err);
+    return { success: false, error: 'An unexpected server error occurred.' };
+  }
+}
+
+export async function updateCartItemQuantity(cartItemId: string, newQuantity: number) {
+  try {
+    if (newQuantity <= 0) {
+      const { error } = await supabaseAdmin
+        .from('cart_items')
+        .delete()
+        .eq('id', cartItemId);
+
+      if (error) {
+        console.error('Error deleting cart item:', error);
+        return { success: false, error: 'Failed to remove item.' };
+      }
+    } else {
+      const { error } = await supabaseAdmin
+        .from('cart_items')
+        .update({ quantity: newQuantity })
+        .eq('id', cartItemId);
+
+      if (error) {
+        console.error('Error updating cart item quantity:', error);
+        return { success: false, error: 'Failed to update quantity.' };
+      }
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.error('Unhandled error in updateCartItemQuantity:', err);
+    return { success: false, error: 'An unexpected server error occurred.' };
+  }
+}
+
+export async function finalizePaymentAndOrder(session_id: string, guest_token: string) {
+  try {
+    // Verify the guest exists in the guests table
+    const { data: guest, error: guestError } = await supabaseAdmin
+      .from('guests')
+      .select('id')
+      .eq('session_id', session_id)
+      .eq('guest_token', guest_token)
+      .maybeSingle();
+
+    if (guestError || !guest) {
+      console.error('Error verifying guest for payment finalization:', guestError);
+      return { success: false, error: 'Guest session not verified.' };
+    }
+
+    // 1. Update 'added' items to status='ordered' and is_paid=true
+    const { error: updateAddedError } = await supabaseAdmin
+      .from('cart_items')
+      .update({ status: 'ordered', is_paid: true })
+      .eq('session_id', session_id)
+      .eq('status', 'added');
+
+    if (updateAddedError) {
+      console.error('Error updating added cart items to paid:', updateAddedError);
+      return { success: false, error: 'Failed to update added order status.' };
+    }
+
+    // 2. Update 'ordered' and 'served' items to is_paid=true (retaining status)
+    const { error: updateOrderedServedError } = await supabaseAdmin
+      .from('cart_items')
+      .update({ is_paid: true })
+      .eq('session_id', session_id)
+      .in('status', ['ordered', 'served']);
+
+    if (updateOrderedServedError) {
+      console.error('Error updating ordered/served cart items to paid:', updateOrderedServedError);
+      return { success: false, error: 'Failed to update ordered/served status.' };
+    }
+
+    // Also record a payment row for the full amount
+    const { data: cartItems } = await supabaseAdmin
+      .from('cart_items')
+      .select('item_id, quantity')
+      .eq('session_id', session_id);
+
+    const { data: menuItems } = await supabaseAdmin
+      .from('menu_items')
+      .select('id, price');
+
+    let totalBill = 2.00;
+    if (cartItems && menuItems) {
+      for (const item of cartItems) {
+        const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
+        if (matchedMenu) {
+          totalBill += Number(matchedMenu.price) * item.quantity;
+        }
+      }
+    }
+
+    await supabaseAdmin
+      .from('payments')
+      .insert({
+        session_id,
+        guest_id: guest.id,
+        amount: totalBill,
+        payment_method: 'payhere'
+      });
+
+    return { success: true };
+  } catch (err) {
+    console.error('Unhandled error in finalizePaymentAndOrder:', err);
+    return { success: false, error: 'An unexpected server error occurred.' };
+  }
+}
+
+export async function recordPayment(session_id: string, guest_token: string, amount: number) {
+  try {
+    // 1. Verify guest
+    const { data: guest, error: guestError } = await supabaseAdmin
+      .from('guests')
+      .select('id')
+      .eq('session_id', session_id)
+      .eq('guest_token', guest_token)
+      .maybeSingle();
+
+    if (guestError || !guest) {
+      console.error('Error verifying guest for payment:', guestError);
+      return { success: false, error: 'Guest session not verified.' };
+    }
+
+    // 2. Insert payment record
+    const { error: insertError } = await supabaseAdmin
+      .from('payments')
+      .insert({
+        session_id,
+        guest_id: guest.id,
+        amount,
+        payment_method: 'payhere'
+      });
+
+    if (insertError) {
+      console.error('Error inserting payment record:', insertError);
+      return { success: false, error: 'Failed to record payment.' };
+    }
+
+    // 3. Move any 'added' items to 'ordered' (since they have now paid/ordered)
+    const { error: updateOrderError } = await supabaseAdmin
+      .from('cart_items')
+      .update({ status: 'ordered' })
+      .eq('session_id', session_id)
+      .eq('status', 'added');
+
+    if (updateOrderError) {
+      console.error('Error updating status to ordered:', updateOrderError);
+    }
+
+    // 4. Calculate total bill of all items in ['ordered', 'served']
+    const { data: cartItems } = await supabaseAdmin
+      .from('cart_items')
+      .select('item_id, quantity')
+      .eq('session_id', session_id)
+      .in('status', ['ordered', 'served']);
+
+    const { data: menuItems } = await supabaseAdmin
+      .from('menu_items')
+      .select('id, price');
+
+    let totalBill = 2.00; // start with delivery fee
+    if (cartItems && menuItems) {
+      for (const item of cartItems) {
+        const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
+        if (matchedMenu) {
+          totalBill += Number(matchedMenu.price) * item.quantity;
+        }
+      }
+    }
+
+    // 5. Get sum of all payments for the session
+    const { data: payments } = await supabaseAdmin
+      .from('payments')
+      .select('amount')
+      .eq('session_id', session_id);
+
+    const totalPaid = (payments || []).reduce((sum, p) => sum + Number(p.amount), 0);
+
+    // 6. If totalPaid >= totalBill, update all items to is_paid = true
+    if (totalPaid >= totalBill - 0.05) { // allow small float buffer
+      await supabaseAdmin
+        .from('cart_items')
+        .update({ is_paid: true })
+        .eq('session_id', session_id)
+        .in('status', ['ordered', 'served']);
+    }
+
+    return { success: true, totalPaid, totalBill, isFullyPaid: totalPaid >= totalBill - 0.05 };
+  } catch (err) {
+    console.error('Unhandled error in recordPayment:', err);
+    return { success: false, error: 'An unexpected server error occurred.' };
+  }
+}
+
+export async function finalizeMyItemsPayment(
+  session_id: string,
+  guest_token: string,
+  amount: number
+) {
+  try {
+    // 1. Verify guest
+    const { data: guest, error: guestError } = await supabaseAdmin
+      .from('guests')
+      .select('id')
+      .eq('session_id', session_id)
+      .eq('guest_token', guest_token)
+      .maybeSingle();
+
+    if (guestError || !guest) {
+      console.error('Error verifying guest for my items payment:', guestError);
+      return { success: false, error: 'Guest session not verified.' };
+    }
+
+    // 2. Insert payment record
+    const { error: insertError } = await supabaseAdmin
+      .from('payments')
+      .insert({
+        session_id,
+        guest_id: guest.id,
+        amount,
+        payment_method: 'payhere'
+      });
+
+    if (insertError) {
+      console.error('Error inserting payment record:', insertError);
+      return { success: false, error: 'Failed to record payment.' };
+    }
+
+    // 3. Move 'added' items for this specific guest to 'ordered' and set is_paid = true
+    const { error: updateAddedError } = await supabaseAdmin
+      .from('cart_items')
+      .update({ status: 'ordered', is_paid: true })
+      .eq('session_id', session_id)
+      .eq('guest_id', guest.id)
+      .eq('status', 'added');
+
+    if (updateAddedError) {
+      console.error('Error updating guest added items to ordered and paid:', updateAddedError);
+    }
+
+    // 4. Mark existing 'ordered' and 'served' items as is_paid = true for this guest
+    const { error: updateOrderedServedError } = await supabaseAdmin
+      .from('cart_items')
+      .update({ is_paid: true })
+      .eq('session_id', session_id)
+      .eq('guest_id', guest.id)
+      .in('status', ['ordered', 'served']);
+
+    if (updateOrderedServedError) {
+      console.error('Error updating guest ordered/served items to paid:', updateOrderedServedError);
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.error('Unhandled error in finalizeMyItemsPayment:', err);
+    return { success: false, error: 'An unexpected server error occurred.' };
+  }
+}
+
