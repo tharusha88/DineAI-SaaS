@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import AddToCartButton from '@/components/AddToCartButton';
-import { DUMMY_MENU } from './menuData';
+import { MenuItem } from './menuData';
 
 function MenuImage({ src, alt }: { src: string; alt: string }) {
   const [hasError, setHasError] = useState(false);
@@ -33,9 +33,10 @@ const CATEGORIES = ['Popular', 'Mains', 'Starters', 'Beverages', 'Desserts'];
 interface MenuClientProps {
   tableNumber: string;
   sessionId: string;
+  menuItems: MenuItem[];
 }
 
-export default function MenuClient({ tableNumber, sessionId }: MenuClientProps) {
+export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuClientProps) {
   const [selectedCategory, setSelectedCategory] = useState('Popular');
 
   // Dynamically apply obsidian theme to root element on mount
@@ -48,13 +49,13 @@ export default function MenuClient({ tableNumber, sessionId }: MenuClientProps) 
 
   // Filter items by category
   const filteredItems = useMemo(() => {
-    return DUMMY_MENU.filter((item) => {
+    return menuItems.filter((item) => {
       if (selectedCategory === 'Popular') {
         return item.popular;
       }
       return item.category === selectedCategory;
     });
-  }, [selectedCategory]);
+  }, [selectedCategory, menuItems]);
 
   return (
     <div className="h-full bg-background text-text flex flex-col antialiased overflow-hidden relative">

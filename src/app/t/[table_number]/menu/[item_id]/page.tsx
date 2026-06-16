@@ -1,7 +1,6 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
 import { supabaseAdmin } from '@/utils/supabase/admin';
-import { DUMMY_MENU } from '../menuData';
 import ItemDetailClient from './ItemDetailClient';
 
 interface PageProps {
@@ -37,11 +36,32 @@ export default async function ItemDetailPage({ params }: PageProps) {
     redirect(`/t/${table_number}`);
   }
 
-  // 3. Find the item in DUMMY_MENU
-  const item = DUMMY_MENU.find((m) => m.id === item_id);
-  if (!item) {
+  // 3. Fetch the item from database strictly
+  const { data: dbItem, error: dbError } = await supabaseAdmin
+    .from('menu_items')
+    .select('*')
+    .eq('id', item_id)
+    .maybeSingle();
+
+  if (dbError || !dbItem) {
     redirect(`/t/${table_number}/menu`);
   }
+
+  const item = {
+    id: dbItem.id,
+    name: dbItem.name,
+    price: Number(dbItem.price),
+    category: dbItem.category,
+    description: dbItem.description,
+    imageUrl: dbItem.image_url,
+    popular: dbItem.popular,
+    kcal: dbItem.kcal,
+    time: dbItem.time,
+    location: dbItem.location,
+    chef: dbItem.chef,
+    chefEmail: dbItem.chef_email,
+    chefAvatar: dbItem.chef_avatar,
+  };
 
   return (
     <ItemDetailClient

@@ -11,6 +11,7 @@ interface CartItem {
   item_id: string;
   quantity: number;
   status: string;
+  is_paid?: boolean;
 }
 
 interface MenuItem {
@@ -82,25 +83,33 @@ export default function FloatingCartBar({ session_id, menuItems, tableNumber }: 
   }, [session_id]);
 
   // 3. Compute totals dynamically
-  // Only include items with status == 'added' in cart totals for floating bar
+  // Include added items, plus ordered/served items that are not yet paid
   const totals = useMemo(() => {
     let totalItems = 0;
     let totalPrice = 0;
+    let hasUnpaidOrdered = false;
 
     cartItems.forEach((item) => {
-      if (item.status === 'added') {
+      const isUnpaid = !item.is_paid;
+      const isAdded = item.status === 'added';
+      const isOrderedOrServed = ['ordered', 'served'].includes(item.status);
+
+      if (isAdded || (isOrderedOrServed && isUnpaid)) {
         totalItems += item.quantity;
         const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
         if (matchedMenu) {
           totalPrice += matchedMenu.price * item.quantity;
         }
+        if (isOrderedOrServed) {
+          hasUnpaidOrdered = true;
+        }
       }
     });
 
-    return { totalItems, totalPrice };
+    return { totalItems, totalPrice, hasUnpaidOrdered };
   }, [cartItems, menuItems]);
 
-  // Hide the bar if there are no items
+  // Hide the bar if there are no items to pay
   if (totals.totalItems === 0) {
     return null;
   }
@@ -116,7 +125,9 @@ export default function FloatingCartBar({ session_id, menuItems, tableNumber }: 
             <span className="bg-primary-foreground/20 text-primary-foreground px-3 py-1 rounded-lg text-[10px] font-black">
               {totals.totalItems}
             </span>
-            <span className="text-primary-foreground font-bold tracking-widest">View Cart</span>
+            <span className="text-primary-foreground font-bold tracking-widest">
+              {totals.hasUnpaidOrdered ? 'View Cart & Pay' : 'View Cart'}
+            </span>
           </div>
           <span className="font-sans font-black text-primary-foreground text-sm">
             ${totals.totalPrice.toFixed(2)}

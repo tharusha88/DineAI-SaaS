@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useState, useTransition, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { addToCart } from '@/app/actions/cartActions';
@@ -13,6 +13,12 @@ interface MenuItem {
   category: string;
   description: string;
   popular: boolean;
+  kcal?: string;
+  time?: string;
+  location?: string;
+  chef?: string;
+  chefEmail?: string;
+  chefAvatar?: string;
 }
 
 interface ItemDetailClientProps {
@@ -27,16 +33,20 @@ export default function ItemDetailClient({
   tableNumber,
 }: ItemDetailClientProps) {
   const router = useRouter();
-  const [quantity, setQuantity] = useState(1);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [showDetails, setShowDetails] = useState(false);
+  const [isLiked, setIsLiked] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
-  const handleQuantityChange = (delta: number) => {
-    setQuantity((prev) => Math.max(1, prev + delta));
-  };
+  // Set root theme to obsidian on mount and restore on unmount
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', 'obsidian');
+    return () => {
+      document.documentElement.removeAttribute('data-theme');
+    };
+  }, []);
 
-  const handleAddToCart = () => {
+  const handleAction = (type: 'add' | 'order') => {
     setError(null);
     const guestToken = localStorage.getItem('dineai_guest_token');
 
@@ -50,270 +60,219 @@ export default function ItemDetailClient({
         sessionId,
         guestToken,
         itemId: item.id,
-        quantity,
+        quantity: 1,
       });
 
       if (result.success) {
-        // Redirect back to menu after successful add
-        router.push(`/t/${tableNumber}/menu`);
+        if (type === 'order') {
+          // Immediately redirect to cart page
+          router.push(`/t/${tableNumber}/cart`);
+        } else {
+          // Redirect back to menu after successful add
+          router.push(`/t/${tableNumber}/menu`);
+        }
       } else {
         setError(result.error || 'Failed to add item to cart.');
       }
     });
   };
 
-  const totalPrice = item.price * quantity;
-
-  // Format the item title to be on two lines if it's Warm Lava Cake
-  const displayName = React.useMemo(() => {
-    const titleCaseName = item.name.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-    if (item.id === 'd1' && titleCaseName.includes(' ')) {
-      const spaceIdx = titleCaseName.indexOf(' ');
-      return (
-        <>
-          {titleCaseName.substring(0, spaceIdx)}
-          <br />
-          {titleCaseName.substring(spaceIdx + 1)}
-        </>
-      );
-    }
-    return titleCaseName;
-  }, [item.name, item.id]);
-
-  // Generate nutritional/allergen info based on item category/name
-  const detailsInfo = React.useMemo(() => {
-    const defaultInfo = {
-      ingredients: 'Premium selected ingredients, prepared fresh daily by our culinary team.',
-      allergens: 'May contain gluten, dairy, or nuts. Please consult your server if you have severe allergies.',
-      nutrition: 'Prepared using organic, sustainably-sourced elements.'
-    };
-
-    if (item.category === 'Mains') {
-      return {
-        ingredients: `${item.description} Hand-crafted with select organic toppings.`,
-        allergens: 'Contains gluten, dairy. Options for gluten-free substitutes available upon request.',
-        nutrition: 'High protein, prepared with non-GMO grains.'
-      };
-    } else if (item.category === 'Desserts') {
-      return {
-        ingredients: `${item.description} Infused with natural cane sugars and premium cocoa/extracts.`,
-        allergens: 'Contains dairy, eggs, gluten. May contain trace amounts of tree nuts.',
-        nutrition: 'Artisanal sweet preparation, vegetarian-friendly.'
-      };
-    } else if (item.category === 'Beverages') {
-      return {
-        ingredients: 'Cold-pressed botanical extracts, premium tonic waters, and artisanal infusions.',
-        allergens: 'Preservative-free. Natural botanicals.',
-        nutrition: 'Low calorie, clean hydration.'
-      };
-    }
-    return defaultInfo;
-  }, [item]);
+  // Generate rating and review count dynamically if not in database
+  const { rating, reviews } = React.useMemo(() => {
+    const charSum = item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    const ratingVal = ((charSum % 5) * 0.1 + 4.5).toFixed(1);
+    const reviewsVal = Math.floor((charSum * 7) % 400 + 80);
+    return { rating: ratingVal, reviews: reviewsVal };
+  }, [item.name]);
 
   return (
-    <div className="h-full bg-[#FAF6EE] text-text flex flex-col antialiased overflow-hidden relative">
+    <div className="flex-grow min-h-full bg-background text-text flex flex-col antialiased overflow-hidden relative">
       
-      {/* Washi Paper Texture Overlay */}
-      <div 
-        className="absolute inset-0 pointer-events-none opacity-[0.15] mix-blend-multiply z-0" 
-        style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 250 250' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`
-        }}
-      />
+      {/* Dark Ambient Glows */}
+      <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-primary/5 blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-primary/5 blur-[120px] pointer-events-none" />
 
-      {/* Faint Bamboo Leaves in Top Right Corner */}
-      <div className="absolute top-0 right-0 w-48 h-48 pointer-events-none select-none opacity-[0.08] text-text fill-current z-0">
-        <svg viewBox="0 0 200 200" className="w-full h-full">
-          <path d="M 200,0 Q 150,50 140,110" stroke="currentColor" strokeWidth="2" fill="none" />
-          <path d="M 180,0 Q 130,40 120,90" stroke="currentColor" strokeWidth="1.5" fill="none" />
-          <path d="M 140,110 C 120,115 90,105 70,85 C 95,90 125,100 140,110 Z" />
-          <path d="M 140,110 C 130,125 100,135 80,125 C 105,125 130,120 140,110 Z" />
-          <path d="M 120,90 C 100,95 70,85 50,65 C 75,70 105,80 120,90 Z" />
-          <path d="M 120,90 C 110,105 80,115 60,105 C 85,105 110,100 120,90 Z" />
-          <path d="M 160,50 C 145,55 120,45 100,30 C 120,35 145,45 160,50 Z" />
-        </svg>
-      </div>
-      
-      {/* Dynamic water-color ambient glows */}
-      <div className="absolute top-0 left-0 w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-0 right-0 w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
-
-      {/* 1. Header Navigation Bar */}
-      <header className="w-full bg-transparent px-4 pt-8 pb-4 shrink-0 relative z-10 flex items-center justify-between">
+      {/* 1. Top Navigation Bar (Absolute Positioned / Transparent) */}
+      <header className="absolute top-0 left-0 right-0 z-30 bg-transparent px-5 pt-8 pb-4 flex items-center justify-between">
         <Link
           href={`/t/${tableNumber}/menu`}
-          className="w-12 h-12 rounded-full border border-border-custom/40 bg-accent/5 flex items-center justify-center text-text hover:bg-accent/20 transition-all cursor-pointer shadow-sm z-10"
+          className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center text-white hover:bg-black/60 transition-all cursor-pointer shadow-md"
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
           </svg>
         </Link>
         
-        {/* Heart/Favorite Button */}
+        <span className="text-white font-syne font-black text-xs tracking-widest uppercase select-none">
+          Details
+        </span>
+
         <button
-          className="w-12 h-12 rounded-full border border-border-custom/40 bg-accent/5 flex items-center justify-center text-primary hover:bg-accent/20 transition-all cursor-pointer shadow-sm z-10"
+          type="button"
+          onClick={() => setIsLiked(!isLiked)}
+          className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center text-white hover:bg-black/60 transition-all cursor-pointer shadow-md relative"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5 text-[#B83A1B]">
-            <path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" />
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill={isLiked ? "#FF5500" : "none"}
+            viewBox="0 0 24 24"
+            strokeWidth={2}
+            stroke={isLiked ? "#FF5500" : "currentColor"}
+            className="w-5 h-5 transition-colors duration-300"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
           </svg>
         </button>
       </header>
 
-      {/* 2. Scrollable Body Content */}
-      <main className="flex-grow overflow-y-auto scrollbar-none px-5 pt-4 pb-24 relative z-10 flex flex-col justify-between">
+      {/* 2. Hero Image Section (Takes top 45vh) */}
+      <div className="relative w-full h-[45vh] overflow-hidden shrink-0 select-none">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={item.imageUrl}
+          alt={item.name}
+          className="w-full h-full object-cover"
+        />
+        {/* Soft Vignette Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent pointer-events-none" />
+      </div>
+
+      {/* 3. Content Sheet Overlay */}
+      <main className="flex-grow bg-background rounded-t-[2.5rem] relative -mt-10 z-10 px-5 pt-8 pb-32 flex flex-col gap-6 overflow-y-auto scrollbar-none">
         
-        {/* Title, Price and Description */}
-        <div className="space-y-3.5 animate-slide-up">
-          <h1 className="text-3xl font-syne font-black tracking-wide text-text leading-tight w-full">
-            {displayName}
-          </h1>
-          {/* Red ink brush stroke under title */}
-          <div className="w-28 h-4 text-[#B83A1B] fill-current mt-1 mb-2">
-            <svg viewBox="0 0 100 8" className="w-full h-full" preserveAspectRatio="none">
-              <path d="M 1.5,5.5 C 1,4.5 3,3 9,2.5 C 20,2 50,4.5 80,3.5 C 92,3 98,1.5 100,1.5 C 97,4 85,5.5 60,6 C 35,6.5 12,6.5 1.5,5.5 Z" />
-            </svg>
-          </div>
-          
-          <div className="space-y-1">
-            <span className="text-2xl font-sans font-black text-[#B83A1B] block">
-              ${item.price.toFixed(2)}
-            </span>
-            <p className="text-sm text-text/70 leading-relaxed font-medium font-sans">
-              {item.description}
-            </p>
-          </div>
-        </div>
-
-        {/* 3. Center Graphic: Ink Wash & Food Image */}
-        <div className="relative my-8 flex items-center justify-center shrink-0">
-          
-          {/* Authentic, Raw, and Bleeding Japanese Sumi-e Ink Wash Brush Stroke with Splatters */}
-          <div className="absolute w-[140%] h-[140%] pointer-events-none select-none opacity-90 animate-fade-in delay-200 flex items-center justify-center">
-            <svg viewBox="0 0 400 400" className="w-full h-full text-[#1A1A1A] fill-current">
-              {/* Outer soft bleed */}
-              <path d="M 330,60 C 270,120 180,190 120,260 C 80,310 60,340 40,370 C 80,370 170,320 230,270 C 290,220 350,140 370,90 Z" filter="blur-[25px]" opacity="0.3" />
-              {/* Main solid paint stroke */}
-              <path d="M 340,65 C 280,125 190,195 130,265 C 90,315 70,345 50,375 C 70,365 150,315 210,265 C 270,215 330,135 350,85 Z" filter="blur-[2px]" />
-              {/* Splatters */}
-              <circle cx="90" cy="270" r="5" />
-              <circle cx="70" cy="310" r="3" />
-              <circle cx="110" cy="230" r="4" />
-              <circle cx="310" cy="110" r="6" />
-              <circle cx="270" cy="150" r="3" />
-              <circle cx="350" cy="55" r="4" />
-              {/* Textured dry-brush streaks */}
-              <path d="M 320,85 Q 220,185 100,305" stroke="#1A1A1A" strokeWidth="4" strokeLinecap="round" opacity="0.85" filter="blur-[1px]" />
-              <path d="M 335,70 Q 210,195 80,335" stroke="#1A1A1A" strokeWidth="2" strokeLinecap="round" opacity="0.75" />
-            </svg>
-          </div>
-
-          {/* Premium Floating Food Image Cutout (Transparent Cutout Effect) */}
-          <div className="relative w-64 h-64 group animate-slide-in-left delay-300 flex items-center justify-center">
+        {/* Floating Info Card */}
+        <div className="w-full bg-[#121316] border border-white/10 rounded-[2rem] p-5 flex items-center gap-5 shadow-xl animate-scale-up">
+          {/* Circular Thumbnail */}
+          <div className="w-24 h-24 rounded-full overflow-hidden shrink-0 border border-white/10 relative shadow-inner">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.imageUrl}
               alt={item.name}
-              className="w-full h-full object-contain filter drop-shadow-[0_15px_25px_rgba(0,0,0,0.15)] transition-transform duration-700 group-hover:scale-105"
+              className="w-full h-full object-cover"
             />
           </div>
-        </div>
-
-        {/* 4. Controls & Collapsible Details (Bottom Area) */}
-        <div className="space-y-5 animate-slide-up delay-400">
           
-          {error && (
-            <div className="p-3 bg-primary/10 border border-primary/20 text-primary text-xs rounded-xl text-center font-bold font-sans">
-              {error}
+          {/* Right Info Box */}
+          <div className="flex-grow min-w-0 flex flex-col justify-center gap-1.5">
+            <h2 className="font-syne font-extrabold text-white text-xl md:text-2xl leading-snug tracking-tight">
+              {item.name}
+            </h2>
+            
+            <div className="flex items-center gap-2 select-none">
+              <span className="font-sans font-black text-[#FF7A00] text-lg">
+                ${item.price.toFixed(2)}
+              </span>
+              <span className="text-[11px] text-neutral-400 font-sans font-semibold flex items-center gap-0.5">
+                <span className="text-[#FF7A00]">★</span>
+                <span>{rating}/5</span>
+                <span className="text-neutral-500 font-normal ml-0.5">({reviews}+Review)</span>
+              </span>
             </div>
-          )}
 
-          <div className="flex justify-center">
-            <div className="relative inline-flex items-center justify-between w-[175px] h-[62px] px-5 text-[#FAF6EE] select-none">
-              {/* Distressed Ink Brush Stroke PNG Background */}
-              <div className="absolute inset-0 w-full h-full -z-10 scale-x-105 scale-y-105 pointer-events-none select-none">
+            {/* Chef/Author Section */}
+            <div className="flex items-center gap-2 mt-1 select-none">
+              <div className="w-9 h-9 rounded-full overflow-hidden border border-white/10 shrink-0 bg-amber-100">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/quantity_stroke.png"
-                  alt="Selector background"
-                  className="w-full h-full object-fill"
+                  src={item.chefAvatar || 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor'}
+                  alt={item.chef || 'Taylor Lois'}
+                  className="w-full h-full object-cover"
                 />
               </div>
-              
-              <button
-                onClick={() => handleQuantityChange(-1)}
-                disabled={quantity <= 1 || isPending}
-                className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/10 active:scale-90 transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed select-none z-10"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 12h-15" />
-                </svg>
-              </button>
-              <span className="text-lg font-sans font-black w-6 text-center select-none z-10 text-[#FAF6EE]">
-                {quantity}
-              </span>
-              <button
-                onClick={() => handleQuantityChange(1)}
-                disabled={isPending}
-                className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/10 active:scale-90 transition-all cursor-pointer disabled:opacity-30 select-none z-10"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-4 h-4">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {/* Primary Action: Add to Cart button (Pill-shape) */}
-            <button
-              onClick={handleAddToCart}
-              disabled={isPending}
-              className="w-full py-4.5 px-6 bg-[#B83A1B] hover:bg-[#B83A1B]/95 text-primary-foreground font-black rounded-full shadow-lg hover:shadow-xl active:scale-[0.99] transition-all flex items-center justify-between text-xs tracking-wider cursor-pointer select-none disabled:opacity-75"
-            >
-              {isPending ? (
-                <div className="flex items-center justify-center gap-2 w-full">
-                  <span className="w-4 h-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                  <span>Adding selection...</span>
-                </div>
-              ) : (
-                <>
-                  <span>Add to Cart</span>
-                  <span className="font-syne font-black text-sm">${totalPrice.toFixed(2)}</span>
-                </>
-              )}
-            </button>
-
-            {/* Clean Black-Outlined Pill Button 'View Details' */}
-            <button
-              onClick={() => setShowDetails(!showDetails)}
-              className="w-full py-4.5 px-6 border-2 border-[#201E1B] text-[#201E1B] hover:bg-[#201E1B]/5 font-black rounded-full transition-all flex items-center justify-between text-xs tracking-wider cursor-pointer select-none"
-            >
-              <span className="text-left font-bold">{showDetails ? 'Hide Details' : 'View Details'}</span>
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5 shrink-0">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-              </svg>
-            </button>
-            
-            {showDetails && (
-              <div className="p-5 border border-border-custom bg-accent/5 rounded-2xl space-y-3.5 text-[11px] font-sans leading-relaxed text-text/75 animate-fade-in font-medium">
-                <div>
-                  <span className="font-bold text-[9px] uppercase tracking-widest text-primary block mb-0.5">Ingredients</span>
-                  <p>{detailsInfo.ingredients}</p>
-                </div>
-                <div>
-                  <span className="font-bold text-[9px] uppercase tracking-widest text-primary block mb-0.5">Allergens</span>
-                  <p>{detailsInfo.allergens}</p>
-                </div>
-                <div>
-                  <span className="font-bold text-[9px] uppercase tracking-widest text-primary block mb-0.5">Gastronomy Note</span>
-                  <p>{detailsInfo.nutrition}</p>
-                </div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-xs font-bold text-white leading-tight truncate">
+                  {item.chef || 'Taylor Lois'}
+                </span>
+                <span className="text-[9px] text-neutral-500 font-semibold leading-none truncate">
+                  {item.chefEmail || 'taylorlois@gmail.com'}
+                </span>
               </div>
-            )}
+            </div>
           </div>
         </div>
 
+        {/* Description Text */}
+        <div className="space-y-2 animate-slide-up delay-100">
+          <h3 className="font-syne font-extrabold text-xl text-white tracking-wide select-none">
+            Description
+          </h3>
+          <p className="text-sm text-neutral-400 leading-relaxed font-sans">
+            {isExpanded ? item.description : `${item.description.slice(0, 140)}...`}
+            {item.description.length > 140 && (
+              <button
+                type="button"
+                onClick={() => setIsExpanded(!isExpanded)}
+                className="text-white font-bold hover:underline ml-1 cursor-pointer focus:outline-none"
+              >
+                {isExpanded ? 'Show less' : 'Show more'}
+              </button>
+            )}
+          </p>
+        </div>
+
+        {/* Tags Row */}
+        <div className="flex gap-2.5 flex-wrap pt-1 animate-slide-up delay-200 select-none">
+          <div className="px-4.5 py-2.5 bg-[#1C1D21] border border-neutral-800/80 rounded-full flex items-center gap-1.5 text-[11px] text-neutral-300 font-sans font-bold shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-neutral-400">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+            </svg>
+            <span>{item.location || 'Boston'}</span>
+          </div>
+          <div className="px-4.5 py-2.5 bg-[#1C1D21] border border-neutral-800/80 rounded-full flex items-center gap-1.5 text-[11px] text-neutral-300 font-sans font-bold shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-neutral-400">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0 1 12 21 8.25 8.25 0 0 1 6.038 7.047 8.287 8.287 0 0 0 9 9.601a8.983 8.983 0 0 1 3.361-6.867 8.21 8.21 0 0 0 3 2.48Z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 18a3.75 3.75 0 0 0 .495-7.467 5.99 5.99 0 0 0-1.925 3.546 5.974 5.974 0 0 1-2.133-1A3.75 3.75 0 0 0 12 18Z" />
+            </svg>
+            <span>{item.kcal || '580 Kcal'}</span>
+          </div>
+          <div className="px-4.5 py-2.5 bg-[#1C1D21] border border-neutral-800/80 rounded-full flex items-center gap-1.5 text-[11px] text-neutral-300 font-sans font-bold shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 text-neutral-400">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+            </svg>
+            <span>{item.time || '25 min'}</span>
+          </div>
+        </div>
       </main>
+
+      {/* 4. Fixed Bottom Action Bar */}
+      <footer className="fixed bottom-0 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:max-w-md bg-background/90 backdrop-blur-md border-t border-white/10 px-5 pt-4 pb-8 z-20 space-y-4 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]">
+        {error && (
+          <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-xs rounded-xl text-center font-bold font-sans">
+            {error}
+          </div>
+        )}
+
+        <div className="flex items-center gap-4 w-full">
+          {/* Add to Cart button */}
+          <button
+            type="button"
+            onClick={() => handleAction('add')}
+            disabled={isPending}
+            className="flex-1 h-[52px] bg-[#1C1D21] hover:bg-[#2A2B30] border border-white/5 hover:border-white/10 text-white font-extrabold rounded-full px-6 flex items-center justify-center gap-1.5 text-xs uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer disabled:opacity-70"
+          >
+            {isPending ? (
+              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              'Add to Cart'
+            )}
+          </button>
+
+          {/* Order button */}
+          <button
+            type="button"
+            onClick={() => handleAction('order')}
+            disabled={isPending}
+            className="flex-grow h-[52px] bg-gradient-to-r from-[#FF5500] to-[#E03D00] hover:from-[#FF6611] hover:to-[#FF5500] text-white font-extrabold rounded-full px-6 flex items-center justify-center gap-1.5 text-xs uppercase tracking-wider transition-all active:scale-[0.98] cursor-pointer shadow-[0_8px_30px_rgba(255,85,0,0.35)] disabled:opacity-70"
+          >
+            {isPending ? (
+              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              'Order Now'
+            )}
+          </button>
+        </div>
+      </footer>
     </div>
   );
 }

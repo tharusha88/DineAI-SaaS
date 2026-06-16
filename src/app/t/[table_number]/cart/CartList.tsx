@@ -14,6 +14,7 @@ interface CartItem {
   item_id: string;
   quantity: number;
   status: string;
+  is_paid?: boolean;
 }
 
 interface MenuItem {
@@ -22,6 +23,7 @@ interface MenuItem {
   price: number;
   imageUrl: string;
   category: string;
+  chef?: string;
 }
 
 interface CartListProps {
@@ -34,6 +36,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
   const params = useParams();
   const table_number = params?.table_number as string;
   const [cartItems, setCartItems] = useState<CartItem[]>(initialCartItems);
+  const [payments, setPayments] = useState<any[]>([]);
   const [isPending, startTransition] = useTransition();
 
   // 1. Subscribe to Supabase Realtime changes on cart_items for this session
@@ -76,6 +79,118 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
     };
   }, [sessionId]);
 
+  // 2. Subscribe to payments changes for this session
+  useEffect(() => {
+    const fetchPayments = async () => {
+      const { data, error } = await supabase
+        .from('payments')
+        .select('*')
+        .eq('session_id', sessionId);
+      if (!error && data) {
+        setPayments(data);
+      }
+    };
+    fetchPayments();
+
+    const channel = supabase
+      .channel(`cart_payments_page_${sessionId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'payments',
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const { eventType, new: newRecord, old: oldRecord } = payload;
+          if (eventType === 'INSERT') {
+            setPayments((prev) => {
+              if (prev.some((p) => p.id === newRecord.id)) return prev;
+              return [...prev, newRecord];
+            });
+          } else if (eventType === 'UPDATE') {
+            setPayments((prev) =>
+              prev.map((p) => (p.id === newRecord.id ? newRecord : p))
+            );
+          } else if (eventType === 'DELETE') {
+            const deletedId = oldRecord?.id;
+            setPayments((prev) => prev.filter((p) => p.id !== deletedId));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [sessionId]);
+
+  const [currentGuestId, setCurrentGuestId] = useState<string | null>(null);
+  const [guestCount, setGuestCount] = useState<number>(1);
+
+  // 3. Fetch guest ID and count
+  useEffect(() => {
+    const fetchGuestInfo = async () => {
+      const guestToken = localStorage.getItem('dineai_guest_token');
+      if (!guestToken) return;
+
+      const { data: guestData, error: guestError } = await supabase
+        .from('guests')
+        .select('id')
+        .eq('session_id', sessionId)
+        .eq('guest_token', guestToken)
+        .maybeSingle();
+
+      if (!guestError && guestData) {
+        setCurrentGuestId(guestData.id);
+      }
+
+      const { count, error: countError } = await supabase
+        .from('guests')
+        .select('id', { count: 'exact', head: true })
+        .eq('session_id', sessionId);
+
+      if (!countError && count !== null) {
+        setGuestCount(count > 0 ? count : 1);
+      }
+    };
+
+    fetchGuestInfo();
+  }, [sessionId]);
+
+  // 4. Subscribe to guests updates to keep count in sync
+  useEffect(() => {
+    const channel = supabase
+      .channel(`cart_guests_${sessionId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'guests',
+          filter: `session_id=eq.${sessionId}`,
+        },
+        () => {
+          const fetchCount = async () => {
+            const { count } = await supabase
+              .from('guests')
+              .select('id', { count: 'exact', head: true })
+              .eq('session_id', sessionId);
+            if (count !== null) {
+              setGuestCount(count > 0 ? count : 1);
+            }
+          };
+          fetchCount();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [sessionId]);
+
   const handleQuantityChange = (cartItemId: string, currentQty: number, delta: number) => {
     const nextQty = currentQty + delta;
     
@@ -94,16 +209,35 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
       const result = await updateCartItemQuantity(cartItemId, nextQty);
       if (!result.success) {
         console.error('Failed to update cart item quantity on server:', result.error);
-        // We don't strictly need to revert because the realtime channel or a subsequent 
-        // fetch will resync.
       }
     });
   };
 
-  // Only display items with status == 'added' in cart listing
+  // Display unpaid, non-cancelled items in cart listing
   const activeCartItems = useMemo(() => {
-    return cartItems.filter((item) => item.status === 'added');
+    return cartItems.filter((item) => 
+      item.status === 'added' || 
+      (['ordered', 'served'].includes(item.status) && !item.is_paid)
+    );
   }, [cartItems]);
+
+  const totalPaid = useMemo(() => {
+    const sessionTotalPaid = payments.reduce((sum, p) => sum + Number(p.amount), 0);
+    
+    // Find already paid items in ['ordered', 'served'] status
+    const paidItems = cartItems.filter((item) => ['ordered', 'served'].includes(item.status) && item.is_paid);
+    
+    let paidItemsSubtotal = 0;
+    paidItems.forEach((item) => {
+      const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
+      if (matchedMenu) {
+        paidItemsSubtotal += matchedMenu.price * item.quantity;
+      }
+    });
+
+    const paidBillTotal = paidItemsSubtotal > 0 ? (paidItemsSubtotal + 2.00) : 0;
+    return Math.max(0, sessionTotalPaid - paidBillTotal);
+  }, [payments, cartItems, menuItems]);
 
   const itemsWithPricing = useMemo(() => {
     return activeCartItems
@@ -116,6 +250,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
           price: matchedMenu.price,
           imageUrl: matchedMenu.imageUrl,
           category: matchedMenu.category,
+          chef: matchedMenu.chef,
           totalItemPrice: matchedMenu.price * item.quantity,
         };
       })
@@ -130,6 +265,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
         price: number;
         imageUrl: string;
         category: string;
+        chef?: string;
         totalItemPrice: number;
       }>;
   }, [activeCartItems, menuItems]);
@@ -138,13 +274,29 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
     return itemsWithPricing.reduce((sum, item) => sum + item.totalItemPrice, 0);
   }, [itemsWithPricing]);
 
-  const serviceCharge = subtotal * 0.10;
-  const total = subtotal + serviceCharge;
+  const deliveryFee = 2.00;
+  const total = subtotal + deliveryFee;
+
+  const myItemsTotal = useMemo(() => {
+    if (!currentGuestId) return 0;
+    
+    // Filter unpaid items for the current guest
+    const myUnpaidItems = itemsWithPricing.filter(
+      (item) => item.guest_id === currentGuestId
+    );
+    
+    const guestUnpaidSubtotal = myUnpaidItems.reduce((sum, item) => sum + item.totalItemPrice, 0);
+    if (guestUnpaidSubtotal === 0) return 0;
+    
+    // Delivery fee share split equally
+    const myDeliveryFeeShare = 2.00 / guestCount;
+    return guestUnpaidSubtotal + myDeliveryFeeShare;
+  }, [itemsWithPricing, currentGuestId, guestCount]);
 
   if (itemsWithPricing.length === 0) {
     return (
-      <div className="flex-grow flex flex-col items-center justify-center text-center p-8 border border-border-custom rounded-3xl bg-background/30 backdrop-blur-sm shadow-[0_12px_40px_rgba(0,0,0,0.03)] min-h-[350px] animate-scale-up font-sans">
-        <div className="w-16 h-16 rounded-full bg-accent/40 border border-border-custom flex items-center justify-center mb-4 text-text/40">
+      <div className="flex-grow flex flex-col items-center justify-center text-center p-8 border border-white/10 rounded-3xl bg-[#061E29] min-h-[350px] animate-scale-up font-sans text-white">
+        <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-white/40">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
@@ -160,13 +312,13 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
             />
           </svg>
         </div>
-        <h2 className="text-xl font-serif font-bold">Your cart is empty</h2>
-        <p className="text-xs text-text/60 mt-2 max-w-[240px] leading-relaxed">
+        <h2 className="text-xl font-syne font-bold">Your cart is empty</h2>
+        <p className="text-xs text-white/60 mt-2 max-w-[240px] leading-relaxed">
           Select delicious items from our culinary menu to place an order.
         </p>
         <Link
           href={`/t/${table_number}/menu`}
-          className="mt-6 inline-flex bg-primary hover:bg-primary/95 text-primary-foreground text-xs font-black uppercase tracking-widest px-6 py-3.5 rounded-xl transition-all active:scale-95 shadow-md shadow-primary/10"
+          className="mt-6 inline-flex bg-[#FF5500] hover:bg-[#FF6611] text-white text-xs font-black uppercase tracking-widest px-6 py-3.5 rounded-full transition-all active:scale-95 shadow-md shadow-[#FF5500]/10"
         >
           Browse Menu
         </Link>
@@ -175,9 +327,22 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
   }
 
   return (
-    <div className={`space-y-6 flex-grow flex flex-col justify-between transition-opacity duration-300 ${isPending ? 'opacity-70' : 'opacity-100'}`}>
-      <div className="space-y-3">
+    <div className={`flex-grow flex flex-col justify-between transition-opacity duration-300 ${isPending ? 'opacity-70' : 'opacity-100'}`}>
+      
+      {/* Partially paid status banner */}
+      {totalPaid > 0 && (
+        <div className="p-3 bg-[#FF5500]/10 border border-[#FF5500]/20 text-[#FF5500] text-[11px] rounded-2xl text-center font-bold animate-pulse mb-4 font-sans">
+          Partially Paid: ${totalPaid.toFixed(2)} of ${total.toFixed(2)} has been paid by your table. Please checkout to settle the remaining balance.
+        </div>
+      )}
+      
+      {/* 1. Items List */}
+      <div className="flex-grow">
         {itemsWithPricing.map((item, idx) => {
+          // Dynamic rating calculation matching the mockup
+          const charSum = item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+          const rating = ((charSum % 5) * 0.1 + 4.5).toFixed(1);
+          
           const delayClass = 
             idx % 3 === 0 ? 'delay-100' : 
             idx % 3 === 1 ? 'delay-200' : 
@@ -186,10 +351,10 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
           return (
             <div
               key={item.id}
-              className={`flex bg-accent/20 border border-border-custom rounded-2xl p-3 gap-4 shadow-sm hover:border-primary/20 transition-all duration-300 animate-slide-up ${delayClass}`}
+              className={`flex items-center gap-4 py-4 border-b border-dashed border-white/10 w-full animate-slide-up ${delayClass}`}
             >
               {/* Item Image */}
-              <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0 bg-accent/40 border border-border-custom">
+              <div className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 bg-white/5 border border-white/10">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={item.imageUrl}
@@ -199,58 +364,54 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
               </div>
 
               {/* Item Details */}
-              <div className="flex flex-col justify-between flex-grow min-w-0 font-sans">
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-serif font-bold text-text text-sm leading-snug truncate">
-                      {item.name}
-                    </h3>
-                    <span className="font-sans font-black text-text text-sm shrink-0">
-                      ${item.totalItemPrice.toFixed(2)}
-                    </span>
+              <div className="flex-grow min-w-0 flex flex-col gap-1 font-sans">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-white font-bold text-[15px] leading-snug truncate">
+                    {item.name}
+                  </h3>
+                  <div className="flex items-center gap-1 text-[11px] text-neutral-300 font-bold shrink-0 select-none">
+                    <span className="text-[#FF5500]">★</span>
+                    <span>{rating}</span>
                   </div>
-                  <p className="text-[8px] text-primary font-black tracking-widest uppercase mt-0.5">
-                    {item.category}
-                  </p>
                 </div>
 
+                <p className="text-xs text-neutral-400 font-semibold leading-none select-none">
+                  By {item.chef || 'Taylor Lois'}
+                </p>
+
                 <div className="flex items-center justify-between mt-2">
-                  <span className="text-[11px] text-text/50 font-medium">
-                    ${item.price.toFixed(2)} each
+                  <span className="font-sans font-black text-white text-base">
+                    ${item.price.toFixed(2)}
                   </span>
                   
-                  {/* Quantity controls */}
-                  <div className="flex items-center gap-3.5 bg-background border border-border-custom/80 rounded-lg px-2 py-1 shadow-sm">
-                    <button
-                      onClick={() => handleQuantityChange(item.id, item.quantity, -1)}
-                      disabled={isPending}
-                      className="p-0.5 rounded text-text/60 hover:bg-accent/40 hover:text-text transition-all cursor-pointer disabled:opacity-50 select-none"
-                    >
-                      {item.quantity === 1 ? (
-                        /* Trash Icon */
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                        </svg>
-                      ) : (
-                        /* Minus Sign */
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-3 h-3">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14" />
-                        </svg>
-                      )}
-                    </button>
-                    <span className="text-[11px] font-black text-text w-3 text-center">
-                      {item.quantity}
-                    </span>
-                    <button
-                      onClick={() => handleQuantityChange(item.id, item.quantity, 1)}
-                      disabled={isPending}
-                      className="p-0.5 rounded text-text/60 hover:bg-accent/40 hover:text-text transition-all cursor-pointer disabled:opacity-50 select-none"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-3 h-3">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                      </svg>
-                    </button>
-                  </div>
+                  {item.status === 'added' ? (
+                    /* Quantity controls pill shape */
+                    <div className="flex items-center gap-2.5 bg-white/10 border border-white/5 rounded-full px-2 py-0.5 shadow-sm">
+                      <button
+                        onClick={() => handleQuantityChange(item.id, item.quantity, -1)}
+                        disabled={isPending}
+                        className="w-5 h-5 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/5 cursor-pointer disabled:opacity-50 select-none font-bold text-sm"
+                      >
+                        -
+                      </button>
+                      <span className="text-[11px] font-black text-white w-3.5 text-center">
+                        {item.quantity}
+                      </span>
+                      <button
+                        onClick={() => handleQuantityChange(item.id, item.quantity, 1)}
+                        disabled={isPending}
+                        className="w-5 h-5 rounded-full bg-[#FF5500] hover:bg-[#FF6611] flex items-center justify-center text-white cursor-pointer disabled:opacity-50 select-none font-bold text-sm"
+                      >
+                        +
+                      </button>
+                    </div>
+                  ) : (
+                    /* Status badge for ordered/served but unpaid items */
+                    <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-full px-3 py-1 text-[10px] text-neutral-400 font-bold uppercase tracking-wider select-none">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#FF5500] animate-pulse" />
+                      <span>{item.status}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -258,33 +419,47 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
         })}
       </div>
 
-      {/* Price Calculations Summary Card (Receipt Style) */}
-      <div className="bg-accent/10 border border-border-custom rounded-2xl p-5 mt-8 space-y-4 shadow-sm animate-slide-up delay-300">
-        <h4 className="text-[10px] uppercase font-black tracking-widest text-text/40 border-b border-dashed border-border-custom pb-2 font-sans">
-          Gastronomy Receipt
-        </h4>
+      {/* 2. Voucher Code Section */}
+      <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex items-center gap-3 mt-6 w-full select-none animate-slide-up delay-200">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-[#FF5500] shrink-0">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-12h12c1.38 0 2.5 1.12 2.5 2.5V10c0 .28-.22.5-.5.5h-.75a2.25 2.25 0 0 0-2.25 2.25v.5a2.25 2.25 0 0 0 2.25 2.25h.75c.28 0 .5.22.5.5v2c0 1.38-1.12 2.5-2.5 2.5H7.5A2.5 2.5 0 0 1 5 16.5V14c0-.28.22-.5.5-.5h.75A2.25 2.25 0 0 0 8.5 11.25v-.5A2.25 2.25 0 0 0 6.25 8.5H5.5a.5.5 0 0 1-.5-.5V8A2.5 2.5 0 0 1 7.5 5.5Z" />
+        </svg>
+        <input
+          type="text"
+          placeholder="Enter your voucher code"
+          className="flex-grow bg-transparent border-none outline-none text-sm text-white placeholder-white/35 font-sans"
+        />
+        <button className="text-white hover:text-[#FF5500] transition-colors shrink-0 cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-4 h-4">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+          </svg>
+        </button>
+      </div>
 
-        <div className="space-y-2.5 text-xs font-sans font-medium">
-          <div className="flex justify-between">
-            <span className="text-text/60">Subtotal</span>
-            <span className="font-bold text-text">${subtotal.toFixed(2)}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-text/60">Service Charge (10%)</span>
-            <span className="font-bold text-text">${serviceCharge.toFixed(2)}</span>
-          </div>
-
-          <div className="border-t-2 border-double border-border-custom pt-4 flex justify-between items-baseline mb-4">
-            <span className="text-sm font-serif font-bold">Total Price</span>
-            <span className="text-2xl font-sans font-black text-primary animate-fade-in">
-              ${total.toFixed(2)}
-            </span>
-          </div>
-
-          <div className="pt-4 border-t border-dashed border-border-custom/60">
-            <CheckoutButton session_id={sessionId} />
-          </div>
+      {/* 3. Price Calculations Summary */}
+      <div className="mt-8 space-y-3 font-sans text-sm select-none animate-slide-up delay-300">
+        <div className="flex justify-between items-center">
+          <span className="text-neutral-400 font-medium">Subtotal</span>
+          <span className="font-bold text-white">${subtotal.toFixed(2)}</span>
         </div>
+        <div className="flex justify-between items-center">
+          <span className="text-neutral-400 font-medium">Delivery Fee</span>
+          <span className="font-bold text-white">${deliveryFee.toFixed(2)}</span>
+        </div>
+        <div className="flex justify-between items-center pt-3 border-t border-dashed border-white/10">
+          <span className="text-base font-bold text-white">Total Amount</span>
+          <span className="text-lg font-black text-white">${total.toFixed(2)}</span>
+        </div>
+      </div>
+
+      {/* 4. Checkout Action Bar */}
+      <div className="pt-6">
+        <CheckoutButton 
+          session_id={sessionId} 
+          total={total} 
+          totalPaid={totalPaid} 
+          myItemsTotal={myItemsTotal} 
+        />
       </div>
     </div>
   );

@@ -164,3 +164,45 @@ body {
 .delay-1000 { animation-delay: 1000ms; }
 .delay-1500 { animation-delay: 1500ms; }
 
+/* Prevent nickname input autofill background from turning white/blue */
+#nickname:-webkit-autofill,
+#nickname:-webkit-autofill:hover, 
+#nickname:-webkit-autofill:focus, 
+#nickname:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #0D0E10 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+@keyframes floatFood {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(1deg);
+  }
+}
+
+.animate-float {
+  animation: floatFood 6s ease-in-out infinite;
+}
+
+@keyframes shadowScale {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.5;
+    filter: blur(8px);
+  }
+  50% {
+    transform: scale(0.85);
+    opacity: 0.3;
+    filter: blur(10px);
+  }
+}
+
+.animate-shadow-scale {
+  animation: shadowScale 6s ease-in-out infinite;
+}
+
+

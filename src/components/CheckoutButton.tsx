@@ -2,19 +2,40 @@
 
 import React, { useState, useTransition } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { placeOrder } from '@/app/actions/cartActions';
+import Script from 'next/script';
+import { placeOrder, finalizePaymentAndOrder, recordPayment, finalizeMyItemsPayment } from '@/app/actions/cartActions';
+import { initiateFullPayment, initiateSplitPayment, initiateRemainingPayment, initiateMyItemsPayment } from '@/app/actions/paymentActions';
+
+// Declare payhere property on window for TypeScript safety
+declare global {
+  interface Window {
+    payhere: any;
+  }
+}
 
 interface CheckoutButtonProps {
   session_id: string;
+  total: number;
+  totalPaid?: number;
+  myItemsTotal?: number;
 }
 
-export default function CheckoutButton({ session_id }: CheckoutButtonProps) {
+export default function CheckoutButton({ 
+  session_id, 
+  total, 
+  totalPaid = 0,
+  myItemsTotal = 0
+}: CheckoutButtonProps) {
   const router = useRouter();
   const params = useParams();
-  const [isPending, startTransition] = useTransition();
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const [isFinalizing, setIsFinalizing] = useState(false);
+  const [showSplitSelector, setShowSplitSelector] = useState(false);
+  const [splitCount, setSplitCount] = useState(2);
 
-  const handleCheckout = () => {
+  const handleCheckoutClick = () => {
     setError(null);
     const guestToken = localStorage.getItem('dineai_guest_token');
 
@@ -29,79 +50,566 @@ export default function CheckoutButton({ session_id }: CheckoutButtonProps) {
       return;
     }
 
+    setIsModalOpen(true);
+    setShowSplitSelector(false);
+    setSplitCount(2);
+  };
+
+  const handleOptionClick = (optionName: string) => {
+    console.log(`Selected: ${optionName}`);
+    setIsModalOpen(false);
+  };
+
+  const handlePayFullBill = () => {
+    setError(null);
+    const tableNumber = params?.table_number as string;
+
+    if (!tableNumber) {
+      setError('Table information is missing from the URL.');
+      setIsModalOpen(false);
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const result = await initiateFullPayment(session_id, tableNumber);
+
+        if (result.success && result.paymentData) {
+          if (typeof window !== 'undefined' && window.payhere) {
+            // Configure callbacks
+            window.payhere.onCompleted = function (orderId: string) {
+              console.log("Payment completed. OrderID:" + orderId);
+              setIsFinalizing(true);
+              
+              startTransition(async () => {
+                try {
+                  const guestToken = localStorage.getItem('dineai_guest_token');
+                  if (guestToken) {
+                    await finalizePaymentAndOrder(session_id, guestToken);
+                  }
+                  router.push(`/t/${tableNumber}/success`);
+                } catch (err) {
+                  console.error('Error finalizing order:', err);
+                  setError('Failed to finalize your order in database. Please contact staff.');
+                  setIsFinalizing(false);
+                }
+              });
+            };
+
+            window.payhere.onDismissed = function () {
+              console.log("Payment dismissed");
+              setError("Payment was cancelled by the user.");
+            };
+
+            window.payhere.onError = function (err: string) {
+              console.log("Payment error: " + err);
+              setError("PayHere error: " + err);
+            };
+
+            // Start payment
+            const payment = {
+              sandbox: true, // PayHere Sandbox mode
+              ...result.paymentData,
+            };
+            
+            setIsModalOpen(false);
+            window.payhere.startPayment(payment);
+          } else {
+            setError('Payment library not loaded yet. Please try again.');
+          }
+        } else {
+          setError(result.error || 'Failed to initiate full bill payment.');
+          setIsModalOpen(false);
+        }
+      } catch (err) {
+        console.error('Error in initiating full bill payment:', err);
+        setError('A network or server error occurred. Please try again.');
+        setIsModalOpen(false);
+      }
+    });
+  };
+
+  const handlePaySplitShare = () => {
+    setError(null);
+    const tableNumber = params?.table_number as string;
+
+    if (!tableNumber) {
+      setError('Table information is missing from the URL.');
+      setIsModalOpen(false);
+      return;
+    }
+
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) {
+      setError('Guest session not found. Please scan the QR code and join the table.');
+      setIsModalOpen(false);
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const result = await initiateSplitPayment(session_id, tableNumber, splitCount);
+
+        if (result.success && result.paymentData) {
+          if (typeof window !== 'undefined' && window.payhere) {
+            const splitAmount = total / splitCount;
+
+            // Configure callbacks
+            window.payhere.onCompleted = function (orderId: string) {
+              console.log("Split payment completed. OrderID:" + orderId);
+              setIsFinalizing(true);
+              
+              startTransition(async () => {
+                try {
+                  await recordPayment(session_id, guestToken, splitAmount);
+                  router.push(`/t/${tableNumber}/success`);
+                } catch (err) {
+                  console.error('Error recording split payment:', err);
+                  setError('Failed to record payment in database. Please contact staff.');
+                  setIsFinalizing(false);
+                }
+              });
+            };
+
+            window.payhere.onDismissed = function () {
+              console.log("Payment dismissed");
+              setError("Payment was cancelled by the user.");
+            };
+
+            window.payhere.onError = function (err: string) {
+              console.log("Payment error: " + err);
+              setError("PayHere error: " + err);
+            };
+
+            // Start payment
+            const payment = {
+              sandbox: true, // PayHere Sandbox mode
+              ...result.paymentData,
+            };
+            
+            setIsModalOpen(false);
+            setShowSplitSelector(false);
+            window.payhere.startPayment(payment);
+          } else {
+            setError('Payment library not loaded yet. Please try again.');
+          }
+        } else {
+          setError(result.error || 'Failed to initiate split payment.');
+          setIsModalOpen(false);
+          setShowSplitSelector(false);
+        }
+      } catch (err) {
+        console.error('Error in initiating split payment:', err);
+        setError('A network or server error occurred. Please try again.');
+        setIsModalOpen(false);
+        setShowSplitSelector(false);
+      }
+    });
+  };
+
+  const handlePayRemainingBalance = () => {
+    setError(null);
+    const tableNumber = params?.table_number as string;
+
+    if (!tableNumber) {
+      setError('Table information is missing from the URL.');
+      setIsModalOpen(false);
+      return;
+    }
+
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) {
+      setError('Guest session not found. Please scan the QR code and join the table.');
+      setIsModalOpen(false);
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const result = await initiateRemainingPayment(session_id, tableNumber);
+
+        if (result.success && result.paymentData) {
+          if (typeof window !== 'undefined' && window.payhere) {
+            const remainingUSD = total - totalPaid;
+
+            // Configure callbacks
+            window.payhere.onCompleted = function (orderId: string) {
+              console.log("Remaining payment completed. OrderID:" + orderId);
+              setIsFinalizing(true);
+              
+              startTransition(async () => {
+                try {
+                  await recordPayment(session_id, guestToken, remainingUSD);
+                  router.push(`/t/${tableNumber}/success`);
+                } catch (err) {
+                  console.error('Error recording remaining payment:', err);
+                  setError('Failed to record payment in database. Please contact staff.');
+                  setIsFinalizing(false);
+                }
+              });
+            };
+
+            window.payhere.onDismissed = function () {
+              console.log("Payment dismissed");
+              setError("Payment was cancelled by the user.");
+            };
+
+            window.payhere.onError = function (err: string) {
+              console.log("Payment error: " + err);
+              setError("PayHere error: " + err);
+            };
+
+            // Start payment
+            const payment = {
+              sandbox: true, // PayHere Sandbox mode
+              ...result.paymentData,
+            };
+            
+            setIsModalOpen(false);
+            window.payhere.startPayment(payment);
+          } else {
+            setError('Payment library not loaded yet. Please try again.');
+          }
+        } else {
+          setError(result.error || 'Failed to initiate remaining bill payment.');
+          setIsModalOpen(false);
+        }
+      } catch (err) {
+        console.error('Error in initiating remaining payment:', err);
+        setError('A network or server error occurred. Please try again.');
+        setIsModalOpen(false);
+      }
+    });
+  };
+
+  const handlePayMyItemsOnly = () => {
+    setError(null);
+    const tableNumber = params?.table_number as string;
+
+    if (!tableNumber) {
+      setError('Table information is missing from the URL.');
+      setIsModalOpen(false);
+      return;
+    }
+
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) {
+      setError('Guest session not found. Please scan the QR code and join the table.');
+      setIsModalOpen(false);
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const result = await initiateMyItemsPayment(session_id, guestToken, tableNumber);
+
+        if (result.success && result.paymentData && result.amountUSD) {
+          if (typeof window !== 'undefined' && window.payhere) {
+            const amountUSD = result.amountUSD;
+
+            // Configure callbacks
+            window.payhere.onCompleted = function (orderId: string) {
+              console.log("My items payment completed. OrderID:" + orderId);
+              setIsFinalizing(true);
+              
+              startTransition(async () => {
+                try {
+                  await finalizeMyItemsPayment(session_id, guestToken, amountUSD);
+                  router.push(`/t/${tableNumber}/success`);
+                } catch (err) {
+                  console.error('Error finalizing my items payment:', err);
+                  setError('Failed to record payment in database. Please contact staff.');
+                  setIsFinalizing(false);
+                }
+              });
+            };
+
+            window.payhere.onDismissed = function () {
+              console.log("Payment dismissed");
+              setError("Payment was cancelled by the user.");
+            };
+
+            window.payhere.onError = function (err: string) {
+              console.log("Payment error: " + err);
+              setError("PayHere error: " + err);
+            };
+
+            // Start payment
+            const payment = {
+              sandbox: true, // PayHere Sandbox mode
+              ...result.paymentData,
+            };
+            
+            setIsModalOpen(false);
+            window.payhere.startPayment(payment);
+          } else {
+            setError('Payment library not loaded yet. Please try again.');
+          }
+        } else {
+          setError(result.error || 'Failed to initiate guest items payment.');
+          setIsModalOpen(false);
+        }
+      } catch (err) {
+        console.error('Error in initiating guest items payment:', err);
+        setError('A network or server error occurred. Please try again.');
+        setIsModalOpen(false);
+      }
+    });
+  };
+
+  const handlePayManually = () => {
+    setError(null);
+    const guestToken = localStorage.getItem('dineai_guest_token');
+
+    if (!guestToken) {
+      setError('Guest session not found. Please scan the QR code and join the table.');
+      setIsModalOpen(false);
+      return;
+    }
+
+    const tableNumber = params?.table_number;
+    if (!tableNumber) {
+      setError('Table information is missing from the URL.');
+      setIsModalOpen(false);
+      return;
+    }
+
     startTransition(async () => {
       try {
         const result = await placeOrder(session_id, guestToken);
 
         if (result.success) {
+          setIsModalOpen(false);
           router.push(`/t/${tableNumber}/success`);
         } else {
           setError(result.error || 'Failed to place order. Please try again.');
+          setIsModalOpen(false);
         }
       } catch (err) {
         console.error('Error in checkout:', err);
         setError('A network or server error occurred. Please try again.');
+        setIsModalOpen(false);
       }
     });
   };
 
+  const splitShareAmount = total / splitCount;
+
   return (
     <div className="w-full space-y-3 font-sans">
       {error && (
-        <div className="p-3 bg-primary/10 border border-primary/20 text-primary text-xs rounded-xl text-center font-bold animate-fade-in">
+        <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-xs rounded-xl text-center font-bold animate-fade-in">
           {error}
         </div>
       )}
       
-      <button
-        onClick={handleCheckout}
-        disabled={isPending}
-        className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-black rounded-xl py-4.5 px-6 shadow-md hover:shadow-lg active:scale-[0.99] transition-all flex items-center justify-center gap-2 text-xs uppercase tracking-widest cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed select-none"
-      >
-        {isPending ? (
-          <>
-            <svg
-              className="animate-spin h-4 w-4 text-current"
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4"
-              />
-              <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              />
-            </svg>
-            <span>Sending to Kitchen</span>
-          </>
+      {/* Action Bar with entrance animation */}
+      <div className="w-full bg-[#FF5500] rounded-full p-2.5 flex items-center justify-between shadow-[0_8px_30px_rgba(255,85,0,0.35)] select-none animate-slide-up delay-300">
+        {/* Total Price or Remaining Balance on Left */}
+        {totalPaid > 0 ? (
+          <div className="flex flex-col ml-4 font-sans select-none">
+            <span className="font-sans font-black text-white text-sm md:text-base leading-none">
+              ${(total - totalPaid).toFixed(2)}
+            </span>
+            <span className="text-[8px] text-white/80 font-extrabold uppercase tracking-wider mt-0.5 leading-none">
+              Remaining
+            </span>
+          </div>
         ) : (
-          <>
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth={3}
-              stroke="currentColor"
-              className="w-4 h-4 shrink-0"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"
-              />
-            </svg>
-            <span>Send to Kitchen</span>
-          </>
+          <span className="font-sans font-black text-white text-base md:text-lg ml-4">
+            ${total.toFixed(2)}
+          </span>
         )}
-      </button>
+
+        {/* Checkout Button on Right (Opens modal) */}
+        <button
+          onClick={handleCheckoutClick}
+          className="bg-white hover:bg-neutral-50 text-black font-extrabold text-xs uppercase tracking-wider rounded-full px-8 py-3.5 flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer select-none"
+        >
+          Checkout
+        </button>
+      </div>
+
+      {/* Checkout Modal */}
+      {isModalOpen && (
+        <div className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-[#0A0A0C]/98 border border-white/10 rounded-[2rem] p-4.5 w-full max-w-[240px] shadow-2xl relative animate-scale-up">
+            {/* Header */}
+            <h2 className="text-[12.5px] font-syne font-black text-white text-center tracking-wider uppercase">
+              {showSplitSelector ? 'Split Equally' : 'How to pay?'}
+            </h2>
+
+            {!showSplitSelector ? (
+              /* Options stack */
+              <div className="flex flex-col gap-2 mt-3.5">
+                {totalPaid > 0 ? (
+                  <>
+                    {/* Option: Pay Remaining Balance */}
+                    <button
+                      onClick={handlePayRemainingBalance}
+                      disabled={isPending}
+                      className="w-full bg-[#FF5500] hover:bg-[#FF6611] text-white font-extrabold text-[9.5px] uppercase tracking-wider rounded-2xl py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-md select-none border border-transparent disabled:opacity-50"
+                    >
+                      {isPending ? 'Processing...' : `Pay Remaining ($${(total - totalPaid).toFixed(2)})`}
+                    </button>
+
+                    {/* Option: Pay Custom Split */}
+                    <button
+                      onClick={() => setShowSplitSelector(true)}
+                      disabled={isPending}
+                      className="w-full bg-white/5 border border-white/10 hover:border-[#FF5500] text-white hover:text-[#FF5500] rounded-2xl py-2.5 font-sans font-bold text-[9.5px] uppercase tracking-wider active:scale-[0.98] transition-all cursor-pointer text-center select-none shadow-sm disabled:opacity-50"
+                    >
+                      Pay Split Share
+                    </button>
+
+                    {/* Option 3: Pay My Items Only */}
+                    {myItemsTotal > 0 && (
+                      <button
+                        onClick={handlePayMyItemsOnly}
+                        disabled={isPending}
+                        className="w-full bg-white/5 border border-white/10 hover:border-[#FF5500] text-white hover:text-[#FF5500] rounded-2xl py-2.5 font-sans font-bold text-[9.5px] uppercase tracking-wider active:scale-[0.98] transition-all cursor-pointer text-center select-none shadow-sm disabled:opacity-50"
+                      >
+                        Pay My Items (${myItemsTotal.toFixed(2)})
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {/* Option 1: Pay Full Bill */}
+                    <button
+                      onClick={handlePayFullBill}
+                      disabled={isPending}
+                      className="w-full bg-[#FF5500] hover:bg-[#FF6611] text-white font-extrabold text-[9.5px] uppercase tracking-wider rounded-2xl py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-md select-none border border-transparent disabled:opacity-50"
+                    >
+                      {isPending ? 'Processing...' : 'Pay Full Bill'}
+                    </button>
+
+                    {/* Option 2: Split Equally */}
+                    <button
+                      onClick={() => setShowSplitSelector(true)}
+                      disabled={isPending}
+                      className="w-full bg-white/5 border border-white/10 hover:border-[#FF5500] text-white hover:text-[#FF5500] rounded-2xl py-2.5 font-sans font-bold text-[9.5px] uppercase tracking-wider active:scale-[0.98] transition-all cursor-pointer text-center select-none shadow-sm disabled:opacity-50"
+                    >
+                      Split Equally
+                    </button>
+
+                    {/* Option 3: Pay My Items Only */}
+                    {myItemsTotal > 0 && (
+                      <button
+                        onClick={handlePayMyItemsOnly}
+                        disabled={isPending}
+                        className="w-full bg-white/5 border border-white/10 hover:border-[#FF5500] text-white hover:text-[#FF5500] rounded-2xl py-2.5 font-sans font-bold text-[9.5px] uppercase tracking-wider active:scale-[0.98] transition-all cursor-pointer text-center select-none shadow-sm disabled:opacity-50"
+                      >
+                        Pay My Items (${myItemsTotal.toFixed(2)})
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {/* Option 4: Pay Manually (Triggers checkout & success page) */}
+                <button
+                  onClick={handlePayManually}
+                  disabled={isPending}
+                  className="w-full bg-white/5 border border-white/15 hover:border-[#FF5500] text-neutral-200 hover:text-[#FF5500] rounded-2xl py-2.5 font-sans font-bold text-[9.5px] uppercase tracking-wider active:scale-[0.98] transition-all cursor-pointer text-center select-none shadow-sm disabled:opacity-50"
+                >
+                  {isPending ? 'Processing...' : 'Pay Manually'}
+                </button>
+              </div>
+            ) : (
+              /* Split selector sub-view */
+              <div className="flex flex-col items-center mt-3.5 space-y-4">
+                <div className="text-center w-full">
+                  <p className="text-[9px] text-neutral-400 font-bold uppercase tracking-wider mb-2">
+                    Number of splits
+                  </p>
+                  <div className="flex items-center justify-center gap-4">
+                    <button
+                      onClick={() => setSplitCount((prev) => Math.max(2, prev - 1))}
+                      disabled={isPending}
+                      className="w-8 h-8 rounded-full bg-white/5 border border-white/10 hover:border-[#FF5500] hover:text-[#FF5500] text-white flex items-center justify-center font-bold text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 select-none"
+                    >
+                      -
+                    </button>
+                    <span className="text-white font-syne font-black text-lg w-6 text-center select-none">
+                      {splitCount}
+                    </span>
+                    <button
+                      onClick={() => setSplitCount((prev) => Math.min(10, prev + 1))}
+                      disabled={isPending}
+                      className="w-8 h-8 rounded-full bg-white/5 border border-white/10 hover:border-[#FF5500] hover:text-[#FF5500] text-white flex items-center justify-center font-bold text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 select-none"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {/* Split calculation panel */}
+                <div className="w-full bg-white/5 rounded-2xl p-3 border border-white/5 space-y-1 font-sans">
+                  <div className="flex justify-between text-[8px] text-neutral-400 font-semibold uppercase">
+                    <span>Total Bill:</span>
+                    <span>${(total + 2.00).toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-[8.5px] text-neutral-200 font-bold uppercase">
+                    <span>Your Share:</span>
+                    <span className="text-[#FF5500]">${splitShareAmount.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Confirm split payment action */}
+                <button
+                  onClick={handlePaySplitShare}
+                  disabled={isPending}
+                  className="w-full bg-[#FF5500] hover:bg-[#FF6611] text-white font-extrabold text-[9.5px] uppercase tracking-wider rounded-2xl py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-md select-none border border-transparent disabled:opacity-50"
+                >
+                  {isPending ? 'Processing...' : `Pay $${splitShareAmount.toFixed(2)}`}
+                </button>
+
+                {/* Back button */}
+                <button
+                  onClick={() => setShowSplitSelector(false)}
+                  disabled={isPending}
+                  className="text-neutral-400 hover:text-white text-[8px] font-bold tracking-widest text-center w-full cursor-pointer transition-colors block uppercase"
+                >
+                  Back
+                </button>
+              </div>
+            )}
+
+            {/* Footer */}
+            {!showSplitSelector && (
+              <button
+                onClick={() => {
+                  setIsModalOpen(false);
+                  setShowSplitSelector(false);
+                }}
+                disabled={isPending}
+                className="mt-3 text-neutral-400 hover:text-white text-[9px] font-bold tracking-widest text-center w-full cursor-pointer transition-colors block uppercase disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <Script
+        src="https://www.payhere.lk/lib/payhere.js"
+        strategy="lazyOnload"
+      />
+
+      {/* Finalizing payment full screen loader */}
+      {isFinalizing && (
+        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-fade-in">
+          {/* Custom golden spinner */}
+          <div className="w-12 h-12 rounded-full border-4 border-[#FF5500]/10 border-t-[#FF5500] animate-spin mb-4" />
+          <h3 className="text-white font-syne font-black text-sm tracking-widest uppercase">
+            Finalizing Payment
+          </h3>
+          <p className="text-xs text-neutral-400 mt-2 max-w-[240px] leading-relaxed font-sans font-medium">
+            Verifying transaction and sending your order to the kitchen. Please do not close this window.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
+

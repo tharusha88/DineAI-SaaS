@@ -63,21 +63,24 @@ export default async function TablePage({ params }: PageProps) {
     .eq('is_active', true)
     .maybeSingle();
 
+  // Dynamic background image loaded from DB if available, falling back to local premium burger
+  const backgroundImage = (table as any).background_image_url || '/landing_burger.png';
+
   return (
     <main className="flex-1 flex flex-col items-center justify-between pt-12 pb-8 px-6 bg-black text-white relative overflow-y-auto w-full h-full select-none">
-      {/* Full Screen Glowing Sushi Background */}
+      {/* Full Screen Glowing Food Background */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden select-none">
         {/* Background Image */}
         <img
-          src="/landing_sushi.png"
-          alt="Premium Sushi Selection Background"
-          className="w-full h-full object-cover opacity-60 mix-blend-screen scale-[1.05] animate-fade-in-slow"
+          src={backgroundImage}
+          alt="Premium Food Background"
+          className="w-full h-full object-cover opacity-85 scale-[1.05] animate-fade-in-slow"
         />
         {/* Dark vignettes to ensure readability of text and inputs */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/25 to-black/75" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-black/80" />
         
         {/* Ambient Orange Glow overlay centered to make it glow beautifully */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-gradient-to-r from-orange-500/15 to-[#FF5500]/20 blur-[120px] mix-blend-screen" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-gradient-to-r from-orange-500/10 to-[#FF5500]/15 blur-[120px]" />
       </div>
 
       {/* Branding Logo - Text-based premium display styling with Slide-in Down animation */}
