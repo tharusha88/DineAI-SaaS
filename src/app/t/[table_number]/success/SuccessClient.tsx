@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/utils/supabase/client';
+import CallWaiterButton from '@/components/CallWaiterButton';
 
 interface CartItem {
   id: string;
@@ -235,6 +236,33 @@ export default function SuccessClient({
 
       {/* Decorative vertical lines / grid styling */}
       <div className="absolute right-6 top-0 bottom-0 w-[1px] bg-white/5 pointer-events-none hidden md:block" />
+
+      {/* Header Section */}
+      <header className="w-full bg-[#061E29]/60 backdrop-blur-md border-b border-white/5 sticky top-0 z-50 px-4 py-4 transition-all shrink-0">
+        <div className="max-w-md mx-auto flex items-center justify-between">
+          <Link
+            href={`/t/${tableNumber}/menu`}
+            className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer shadow-md group"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth={3}
+              stroke="currentColor"
+              className="w-4 h-4 transition-transform group-hover:-translate-x-0.5"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+            </svg>
+          </Link>
+          
+          <h1 className="text-lg font-syne font-black tracking-wide text-white select-none">
+            Tracker
+          </h1>
+
+          <CallWaiterButton sessionId={sessionId} tableNumber={tableNumber} size="sm" />
+        </div>
+      </header>
 
       {/* Content wrapper */}
       <main className="flex-grow max-w-md mx-auto w-full px-4 pt-8 space-y-6 relative z-10 flex flex-col justify-start">

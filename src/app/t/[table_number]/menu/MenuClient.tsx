@@ -4,6 +4,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import AddToCartButton from '@/components/AddToCartButton';
 import { MenuItem } from './menuData';
+import { supabase } from '@/utils/supabase/client';
+import CallWaiterButton from '@/components/CallWaiterButton';
 
 function MenuImage({ src, alt }: { src: string; alt: string }) {
   const [hasError, setHasError] = useState(false);
@@ -38,6 +40,73 @@ interface MenuClientProps {
 
 export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuClientProps) {
   const [selectedCategory, setSelectedCategory] = useState('Popular');
+  const [cartItems, setCartItems] = useState<any[]>([]);
+
+  // 1. Fetch current cart items for the session on mount
+  useEffect(() => {
+    async function fetchCart() {
+      const { data, error } = await supabase
+        .from('cart_items')
+        .select('*')
+        .eq('session_id', sessionId);
+
+      if (!error && data) {
+        setCartItems(data);
+      }
+    }
+    fetchCart();
+  }, [sessionId]);
+
+  // 2. Subscribe to Supabase Realtime changes on cart_items for this session
+  useEffect(() => {
+    const channel = supabase
+      .channel(`menu_cart_items_${sessionId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'cart_items',
+          filter: `session_id=eq.${sessionId}`,
+        },
+        (payload) => {
+          const { eventType, new: newRecord, old: oldRecord } = payload;
+          
+          if (eventType === 'INSERT') {
+            setCartItems((prev) => {
+              if (prev.some((item) => item.id === newRecord.id)) return prev;
+              return [...prev, newRecord];
+            });
+          } else if (eventType === 'UPDATE') {
+            setCartItems((prev) =>
+              prev.map((item) => (item.id === newRecord.id ? newRecord : item))
+            );
+          } else if (eventType === 'DELETE') {
+            setCartItems((prev) => prev.filter((item) => item.id !== oldRecord.id));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [sessionId]);
+
+
+
+  // Calculate total unpaid items in cart (added + unpaid ordered/served)
+  const cartItemCount = useMemo(() => {
+    return cartItems.reduce((count, item) => {
+      const isUnpaid = !item.is_paid;
+      const isAdded = item.status === 'added';
+      const isOrderedOrServed = ['ordered', 'served'].includes(item.status);
+      if (isAdded || (isOrderedOrServed && isUnpaid)) {
+        return count + item.quantity;
+      }
+      return count;
+    }, 0);
+  }, [cartItems]);
 
   // Dynamically apply obsidian theme to root element on mount
   useEffect(() => {
@@ -59,19 +128,54 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
 
   return (
     <div className="h-full bg-background text-text flex flex-col antialiased overflow-hidden relative">
+
+
       {/* Zen Background Accent Glows (constrained to fixed px sizes) */}
       <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
 
       {/* 1. Header Section */}
       <header className="w-full bg-transparent px-4 pt-10 pb-4 transition-all shrink-0">
-        <div className="max-w-md mx-auto space-y-1">
-          <span className="text-[10px] font-sans font-black uppercase tracking-widest text-[#FF5500]">
-            Table {tableNumber}
-          </span>
-          <h1 className="text-2xl font-syne font-extrabold text-white tracking-tight leading-none">
-            Explore Our Menu
-          </h1>
+        <div className="max-w-md mx-auto flex items-center justify-between">
+          <div className="space-y-1">
+            <span className="text-[10px] font-sans font-black uppercase tracking-widest text-[#FF5500]">
+              Table {tableNumber}
+            </span>
+            <h1 className="text-2xl font-syne font-extrabold text-white tracking-tight leading-none">
+              Explore Our Menu
+            </h1>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            {/* Call Waiter Button */}
+            <CallWaiterButton sessionId={sessionId} tableNumber={tableNumber} size="md" />
+
+            {/* Cart Icon Link */}
+            <Link
+              href={`/t/${tableNumber}/cart`}
+              className="w-11 h-11 rounded-full bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer shadow-md select-none relative"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={2.2}
+                stroke="currentColor"
+                className="w-5.5 h-5.5"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"
+                />
+              </svg>
+              {cartItemCount > 0 && (
+                <span className="absolute -top-1 -right-1 bg-[#FF5500] text-white text-[9.5px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-[#061E29] animate-scale-up">
+                  {cartItemCount}
+                </span>
+              )}
+            </Link>
+          </div>
         </div>
       </header>
 
