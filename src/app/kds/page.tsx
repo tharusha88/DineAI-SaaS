@@ -1,0 +1,234 @@
+import { createServerClient } from '@/utils/supabase/server';
+import { StartCookingButton, CompleteBatchButton, ElapsedTime, KDSRefresher } from './KDSClientComponents';
+
+export const dynamic = 'force-dynamic';
+
+export default async function KDSPage() {
+    const supabase = await createServerClient();
+
+    // Fetch all pending and cooking batches
+    const { data: rawBatches, error } = await supabase
+        .from('cooking_batches')
+        .select(`
+      id,
+      item_id,
+      total_quantity,
+      chef_id,
+      status,
+      created_at,
+      kitchen_staff (
+        name
+      ),
+      menu_items (
+        name
+      )
+    `)
+        .in('status', ['pending', 'cooking'])
+        .order('created_at', { ascending: true });
+
+    const batches = (rawBatches || []) as any[];
+
+    // Split into columns
+    const pendingBatches = batches.filter((b) => b.status === 'pending');
+    const cookingBatches = batches.filter((b) => b.status === 'cooking');
+
+    const getChefName = (staff: any) => {
+        if (!staff) return 'Unassigned';
+        if (Array.isArray(staff)) return staff[0]?.name || 'Unassigned';
+        return staff.name || 'Unassigned';
+    };
+
+    const getItemName = (menuItem: any, itemId: string) => {
+        if (!menuItem) return itemId;
+        if (Array.isArray(menuItem)) return menuItem[0]?.name || itemId;
+        return menuItem.name || itemId;
+    };
+
+    return (
+        <div className="fixed inset-0 w-screen h-screen bg-[#0A0A0C] text-[#F7F5F2] flex flex-col font-sans p-6 lg:p-8 selection:bg-[#B83A1B] selection:text-white overflow-y-auto z-[99999] max-w-none m-0">
+            <KDSRefresher />
+
+            {/* Header Section */}
+            <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/80 pb-6 mb-8">
+                <div>
+                    <div className="flex items-center gap-3">
+                        <span className="relative flex h-3.5 w-3.5">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+                        </span>
+                        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-zinc-100 uppercase font-syne">
+                            Kitchen Display System
+                        </h1>
+                    </div>
+                    <p className="text-zinc-500 text-sm mt-1">
+                        Real-time multi-factor routing & cooking load balancer controller.
+                    </p>
+                </div>
+
+                {/* Stats Summary */}
+                <div className="flex flex-wrap items-center gap-4">
+                    <div className="bg-[#141416] border border-zinc-800 px-5 py-3 rounded-xl flex flex-col">
+                        <span className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Pending Queue</span>
+                        <span className="text-xl font-bold font-mono text-amber-500 mt-0.5">{pendingBatches.length} Batches</span>
+                    </div>
+                    <div className="bg-[#141416] border border-zinc-800 px-5 py-3 rounded-xl flex flex-col">
+                        <span className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Active Prep</span>
+                        <span className="text-xl font-bold font-mono text-[#B83A1B] mt-0.5">{cookingBatches.length} Batches</span>
+                    </div>
+                    <div className="bg-[#141416] border border-zinc-800 px-5 py-3 rounded-xl flex flex-col">
+                        <span className="text-zinc-500 text-xs uppercase tracking-wider font-semibold">Total Load</span>
+                        <span className="text-xl font-bold font-mono text-zinc-300 mt-0.5">{batches.length} Batches</span>
+                    </div>
+                </div>
+            </header>
+
+            {/* Main Kanban Board */}
+            {error ? (
+                <div className="flex-1 flex flex-col items-center justify-center border border-dashed border-red-900/30 rounded-2xl bg-red-950/10 p-8 my-8 text-center">
+                    <svg className="w-12 h-12 text-red-500 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <h2 className="text-lg font-semibold text-red-400">Database Connection Error</h2>
+                    <p className="text-zinc-500 text-sm mt-1 max-w-md">{error.message}</p>
+                </div>
+            ) : (
+                <main className="grid grid-cols-1 lg:grid-cols-2 gap-8 flex-1">
+                    {/* Column 1: Pending Batches */}
+                    <section className="flex flex-col bg-[#111113]/40 border border-zinc-900 rounded-2xl p-6 h-fit min-h-[500px]">
+                        <div className="flex items-center justify-between border-b border-zinc-800/60 pb-4 mb-6">
+                            <div className="flex items-center gap-2.5">
+                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                <h2 className="text-xl font-bold font-syne tracking-wide text-zinc-200">
+                                    PENDING BATCHES
+                                </h2>
+                            </div>
+                            <span className="bg-amber-950/40 text-amber-400 font-mono text-xs px-2.5 py-1 rounded-full border border-amber-900/30">
+                                {pendingBatches.length} batches
+                            </span>
+                        </div>
+
+                        <div className="flex flex-col gap-4">
+                            {pendingBatches.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center text-center py-20 text-zinc-600">
+                                    <svg className="w-10 h-10 text-zinc-700 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
+                                    </svg>
+                                    <p className="text-sm font-medium">All clear. No pending aggregated orders.</p>
+                                </div>
+                            ) : (
+                                pendingBatches.map((batch) => (
+                                    <div
+                                        key={batch.id}
+                                        className="bg-[#141416] border border-zinc-800/80 hover:border-zinc-700/60 rounded-xl p-5 shadow-md transition-all duration-200 flex flex-col gap-4"
+                                    >
+                                        <div className="flex items-start justify-between gap-4">
+                                            <div>
+                                                <span className="text-[10px] text-zinc-500 font-mono tracking-widest uppercase">
+                                                    Batch ID: {batch.id.slice(0, 8)}
+                                                </span>
+                                                <h3 className="text-xl font-bold text-zinc-100 tracking-tight mt-0.5">
+                                                    {getItemName(batch.menu_items, batch.item_id)}
+                                                </h3>
+                                            </div>
+                                            <div className="bg-[#B83A1B]/15 text-[#f56e4e] font-bold border border-[#B83A1B]/30 px-3.5 py-1 rounded-lg text-lg flex items-center gap-1.5 shadow-sm">
+                                                <span className="text-xs font-semibold text-[#f56e4e]/70">QTY</span>
+                                                {batch.total_quantity}
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center justify-between border-t border-zinc-800/40 pt-4 gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-7 h-7 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-400 border border-zinc-700">
+                                                    👨‍🍳
+                                                </div>
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] text-zinc-500 leading-none">Assigned Chef</span>
+                                                    <span className="text-sm font-semibold text-zinc-300 mt-0.5">
+                                                        {getChefName(batch.kitchen_staff)}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <ElapsedTime createdAt={batch.created_at} />
+                                        </div>
+
+                                        <div className="mt-2">
+                                            <StartCookingButton batchId={batch.id} />
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </section>
+
+                    {/* Column 2: Active Preparation */}
+                    <section className="flex flex-col bg-[#111113]/40 border border-zinc-900 rounded-2xl p-6 h-fit min-h-[500px]">
+                        <div className="flex items-center justify-between border-b border-zinc-800/60 pb-4 mb-6">
+                            <div className="flex items-center gap-2.5">
+                                <span className="w-2.5 h-2.5 rounded-full bg-[#B83A1B]"></span>
+                                <h2 className="text-xl font-bold font-syne tracking-wide text-zinc-200">
+                                    ACTIVE PREPARATION
+                                </h2>
+                            </div>
+                            <span className="bg-[#B83A1B]/20 text-[#f56e4e] font-mono text-xs px-2.5 py-1 rounded-full border border-[#B83A1B]/30">
+                                {cookingBatches.length} cooking
+                            </span>
+                        </div>
+
+                        <div className="flex flex-col gap-4">
+                            {cookingBatches.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center text-center py-20 text-zinc-600">
+                                    <svg className="w-10 h-10 text-zinc-700 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                                    </svg>
+                                    <p className="text-sm font-medium">Kitchen station is idle. Start cooking pending orders.</p>
+                                </div>
+                            ) : (
+                                cookingBatches.map((batch) => (
+                                    <div
+                                        key={batch.id}
+                                        className="bg-[#141416] border border-[#B83A1B]/30 hover:border-[#B83A1B]/50 rounded-xl p-5 shadow-lg shadow-orange-950/5 transition-all duration-200 flex flex-col gap-4"
+                                    >
+                                        <div className="flex items-start justify-between gap-4">
+                                            <div>
+                                                <span className="text-[10px] text-[#f56e4e] font-mono tracking-widest uppercase flex items-center gap-1 font-semibold">
+                                                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#B83A1B] animate-pulse"></span>
+                                                    Cooking Batch: {batch.id.slice(0, 8)}
+                                                </span>
+                                                <h3 className="text-xl font-bold text-zinc-100 tracking-tight mt-0.5">
+                                                    {getItemName(batch.menu_items, batch.item_id)}
+                                                </h3>
+                                            </div>
+                                            <div className="bg-[#B83A1B]/15 text-[#f56e4e] font-bold border border-[#B83A1B]/30 px-3.5 py-1 rounded-lg text-lg flex items-center gap-1.5 shadow-sm">
+                                                <span className="text-xs font-semibold text-[#f56e4e]/70">QTY</span>
+                                                {batch.total_quantity}
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center justify-between border-t border-zinc-800/40 pt-4 gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-7 h-7 rounded-full bg-zinc-850 flex items-center justify-center text-xs font-bold text-zinc-300 border border-zinc-750">
+                                                    👨‍🍳
+                                                </div>
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] text-zinc-500 leading-none">Assigned Chef</span>
+                                                    <span className="text-sm font-semibold text-zinc-300 mt-0.5">
+                                                        {getChefName(batch.kitchen_staff)}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <ElapsedTime createdAt={batch.created_at} />
+                                        </div>
+
+                                        <div className="mt-2">
+                                            <CompleteBatchButton batchId={batch.id} chefId={batch.chef_id} />
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </section>
+                </main>
+            )}
+        </div>
+    );
+}

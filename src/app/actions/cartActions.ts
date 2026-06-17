@@ -91,6 +91,18 @@ export async function placeOrder(session_id: string, guest_token: string) {
       return { success: false, error: 'Guest session not found.' };
     }
 
+    // Fetch items that are currently in 'added' status before updating
+    const { data: addedItems, error: selectError } = await supabaseAdminClient
+      .from('cart_items')
+      .select('id, item_id, quantity')
+      .eq('session_id', session_id)
+      .eq('status', 'added');
+
+    if (selectError) {
+      console.error('Error fetching added items:', selectError);
+      return { success: false, error: 'Failed to retrieve cart items.' };
+    }
+
     // Execute an UPDATE query on cart_items: set status = 'ordered' where session_id = session_id and status = 'added'
     const { error: updateError } = await supabaseAdminClient
       .from('cart_items')
@@ -103,7 +115,30 @@ export async function placeOrder(session_id: string, guest_token: string) {
       return { success: false, error: 'Failed to place order.' };
     }
 
-    return { success: true };
+    let orderedItems: any[] = [];
+    if (addedItems && addedItems.length > 0) {
+      const itemIds = addedItems.map(item => item.item_id);
+      const { data: menuItems, error: menuError } = await supabaseAdminClient
+        .from('menu_items')
+        .select('id, category')
+        .in('id', itemIds);
+
+      if (menuError) {
+        console.error('Error fetching menu items for categories:', menuError);
+      }
+
+      orderedItems = addedItems.map(item => {
+        const matchedMenu = menuItems?.find(menu => menu.id === item.item_id);
+        return {
+          id: item.id,
+          item_id: item.item_id,
+          quantity: item.quantity,
+          category: matchedMenu?.category || 'Mains'
+        };
+      });
+    }
+
+    return { success: true, orderedItems };
   } catch (err) {
     console.error('Unhandled error in placeOrder action:', err);
     return { success: false, error: 'An unexpected server error occurred.' };
@@ -154,6 +189,18 @@ export async function finalizePaymentAndOrder(session_id: string, guest_token: s
     if (guestError || !guest) {
       console.error('Error verifying guest for payment finalization:', guestError);
       return { success: false, error: 'Guest session not verified.' };
+    }
+
+    // Fetch items that are currently in 'added' status before updating
+    const { data: addedItems, error: selectError } = await supabaseAdmin
+      .from('cart_items')
+      .select('id, item_id, quantity')
+      .eq('session_id', session_id)
+      .eq('status', 'added');
+
+    if (selectError) {
+      console.error('Error fetching added items for payment finalization:', selectError);
+      return { success: false, error: 'Failed to retrieve cart items.' };
     }
 
     // 1. Update 'added' items to status='ordered' and is_paid=true
@@ -229,7 +276,26 @@ export async function finalizePaymentAndOrder(session_id: string, guest_token: s
       }
     }
 
-    return { success: true };
+    let orderedItems: any[] = [];
+    if (addedItems && addedItems.length > 0) {
+      const itemIds = addedItems.map(item => item.item_id);
+      const { data: menuItemsData } = await supabaseAdmin
+        .from('menu_items')
+        .select('id, category')
+        .in('id', itemIds);
+
+      orderedItems = addedItems.map(item => {
+        const matchedMenu = menuItemsData?.find(menu => menu.id === item.item_id);
+        return {
+          id: item.id,
+          item_id: item.item_id,
+          quantity: item.quantity,
+          category: matchedMenu?.category || 'Mains'
+        };
+      });
+    }
+
+    return { success: true, orderedItems };
   } catch (err) {
     console.error('Unhandled error in finalizePaymentAndOrder:', err);
     return { success: false, error: 'An unexpected server error occurred.' };
@@ -264,6 +330,18 @@ export async function recordPayment(session_id: string, guest_token: string, amo
     if (insertError) {
       console.error('Error inserting payment record:', insertError);
       return { success: false, error: 'Failed to record payment.' };
+    }
+
+    // Fetch items that are currently in 'added' status before updating
+    const { data: addedItems, error: selectError } = await supabaseAdmin
+      .from('cart_items')
+      .select('id, item_id, quantity')
+      .eq('session_id', session_id)
+      .eq('status', 'added');
+
+    if (selectError) {
+      console.error('Error fetching added items for recordPayment:', selectError);
+      return { success: false, error: 'Failed to retrieve cart items.' };
     }
 
     // 3. Move any 'added' items to 'ordered' (since they have now paid/ordered)
@@ -332,7 +410,26 @@ export async function recordPayment(session_id: string, guest_token: string, amo
       }
     }
 
-    return { success: true, totalPaid, totalBill, isFullyPaid: totalPaid >= totalBill - 0.05 };
+    let orderedItems: any[] = [];
+    if (addedItems && addedItems.length > 0) {
+      const itemIds = addedItems.map(item => item.item_id);
+      const { data: menuItemsData } = await supabaseAdmin
+        .from('menu_items')
+        .select('id, category')
+        .in('id', itemIds);
+
+      orderedItems = addedItems.map(item => {
+        const matchedMenu = menuItemsData?.find(menu => menu.id === item.item_id);
+        return {
+          id: item.id,
+          item_id: item.item_id,
+          quantity: item.quantity,
+          category: matchedMenu?.category || 'Mains'
+        };
+      });
+    }
+
+    return { success: true, totalPaid, totalBill, isFullyPaid: totalPaid >= totalBill - 0.05, orderedItems };
   } catch (err) {
     console.error('Unhandled error in recordPayment:', err);
     return { success: false, error: 'An unexpected server error occurred.' };
@@ -371,6 +468,19 @@ export async function finalizeMyItemsPayment(
     if (insertError) {
       console.error('Error inserting payment record:', insertError);
       return { success: false, error: 'Failed to record payment.' };
+    }
+
+    // Fetch items that are currently in 'added' status for this specific guest before updating
+    const { data: addedItems, error: selectError } = await supabaseAdmin
+      .from('cart_items')
+      .select('id, item_id, quantity')
+      .eq('session_id', session_id)
+      .eq('guest_id', guest.id)
+      .eq('status', 'added');
+
+    if (selectError) {
+      console.error('Error fetching guest added items for finalization:', selectError);
+      return { success: false, error: 'Failed to retrieve cart items.' };
     }
 
     // 3. Move 'added' items for this specific guest to 'ordered' and set is_paid = true
@@ -451,7 +561,26 @@ export async function finalizeMyItemsPayment(
       }
     }
 
-    return { success: true };
+    let orderedItems: any[] = [];
+    if (addedItems && addedItems.length > 0) {
+      const itemIds = addedItems.map(item => item.item_id);
+      const { data: menuItemsData } = await supabaseAdmin
+        .from('menu_items')
+        .select('id, category')
+        .in('id', itemIds);
+
+      orderedItems = addedItems.map(item => {
+        const matchedMenu = menuItemsData?.find(menu => menu.id === item.item_id);
+        return {
+          id: item.id,
+          item_id: item.item_id,
+          quantity: item.quantity,
+          category: matchedMenu?.category || 'Mains'
+        };
+      });
+    }
+
+    return { success: true, orderedItems };
   } catch (err) {
     console.error('Unhandled error in finalizeMyItemsPayment:', err);
     return { success: false, error: 'An unexpected server error occurred.' };
