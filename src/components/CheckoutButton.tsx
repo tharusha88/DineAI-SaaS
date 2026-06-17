@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import Script from 'next/script';
 import { placeOrder, finalizePaymentAndOrder, recordPayment, finalizeMyItemsPayment } from '@/app/actions/cartActions';
 import { initiateFullPayment, initiateSplitPayment, initiateRemainingPayment, initiateMyItemsPayment } from '@/app/actions/paymentActions';
+import { processOrderToKDS } from '@/app/actions/kitchenActions';
 
 // Declare payhere property on window for TypeScript safety
 declare global {
@@ -21,9 +22,9 @@ interface CheckoutButtonProps {
   hasAddedItems?: boolean;
 }
 
-export default function CheckoutButton({ 
-  session_id, 
-  total, 
+export default function CheckoutButton({
+  session_id,
+  total,
   totalPaid = 0,
   myItemsTotal = 0,
   hasAddedItems = false
@@ -36,6 +37,42 @@ export default function CheckoutButton({
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [showSplitSelector, setShowSplitSelector] = useState(false);
   const [splitCount, setSplitCount] = useState(2);
+
+  // 🔄 Common helper function to securely route items to the KDS
+  const safeRouteToKDS = async (orderedItems: any[]) => {
+    if (!orderedItems || !Array.isArray(orderedItems)) {
+      console.log("⚠️ No valid ordered items array found to route to KDS.");
+      return;
+    }
+
+    console.log("📦 RAW Ordered Items received from Server Action:", orderedItems);
+
+    for (const item of orderedItems) {
+      console.log("🔍 Inspecting item properties:", item);
+
+      // 🧩 Safety fallbacks to capture dynamic or variations of database keys
+      const cartItemId = item.id || item.cart_item_id || item.cartItemId;
+      const itemId = item.item_id || item.itemId;
+      const qty = item.quantity || item.qty || 1;
+
+      // Category fallback mechanism, accommodating potential table joins (e.g., menu_items relation object)
+      const category = item.category || item.itemCategory || item.menu_items?.category || 'Main Course';
+
+      if (!cartItemId || !itemId) {
+        console.error("❌ Cannot route to KDS. Missing crucial IDs:", { cartItemId, itemId });
+        continue; // Skip faulty item records to prevent runtime application crashes
+      }
+
+      console.log(`🚀 Dispatching to KDS Load Balancer -> ID: ${cartItemId}, Item: ${itemId}, Qty: ${qty}, Cat: ${category}`);
+
+      try {
+        const kdsResult = await processOrderToKDS(cartItemId, itemId, qty, category);
+        console.log("✅ KDS Load Balancer response:", kdsResult);
+      } catch (kdsErr) {
+        console.error("❌ Exception thrown while routing to KDS:", kdsErr);
+      }
+    }
+  };
 
   const handleCheckoutClick = () => {
     setError(null);
@@ -57,11 +94,6 @@ export default function CheckoutButton({
     setSplitCount(2);
   };
 
-  const handleOptionClick = (optionName: string) => {
-    console.log(`Selected: ${optionName}`);
-    setIsModalOpen(false);
-  };
-
   const handlePayFullBill = () => {
     setError(null);
     const tableNumber = params?.table_number as string;
@@ -78,16 +110,18 @@ export default function CheckoutButton({
 
         if (result.success && result.paymentData) {
           if (typeof window !== 'undefined' && window.payhere) {
-            // Configure callbacks
             window.payhere.onCompleted = function (orderId: string) {
               console.log("Payment completed. OrderID:" + orderId);
               setIsFinalizing(true);
-              
+
               startTransition(async () => {
                 try {
                   const guestToken = localStorage.getItem('dineai_guest_token');
                   if (guestToken) {
-                    await finalizePaymentAndOrder(session_id, guestToken);
+                    const result = await finalizePaymentAndOrder(session_id, guestToken);
+                    if (result.success && result.orderedItems) {
+                      await safeRouteToKDS(result.orderedItems);
+                    }
                   }
                   router.push(`/t/${tableNumber}/success`);
                 } catch (err) {
@@ -108,12 +142,11 @@ export default function CheckoutButton({
               setError("PayHere error: " + err);
             };
 
-            // Start payment
             const payment = {
-              sandbox: true, // PayHere Sandbox mode
+              sandbox: true,
               ...result.paymentData,
             };
-            
+
             setIsModalOpen(false);
             window.payhere.startPayment(payment);
           } else {
@@ -156,14 +189,16 @@ export default function CheckoutButton({
           if (typeof window !== 'undefined' && window.payhere) {
             const splitAmount = total / splitCount;
 
-            // Configure callbacks
             window.payhere.onCompleted = function (orderId: string) {
               console.log("Split payment completed. OrderID:" + orderId);
               setIsFinalizing(true);
-              
+
               startTransition(async () => {
                 try {
-                  await recordPayment(session_id, guestToken, splitAmount);
+                  const result = await recordPayment(session_id, guestToken, splitAmount);
+                  if (result.success && result.orderedItems) {
+                    await safeRouteToKDS(result.orderedItems);
+                  }
                   router.push(`/t/${tableNumber}/success`);
                 } catch (err) {
                   console.error('Error recording split payment:', err);
@@ -183,12 +218,11 @@ export default function CheckoutButton({
               setError("PayHere error: " + err);
             };
 
-            // Start payment
             const payment = {
-              sandbox: true, // PayHere Sandbox mode
+              sandbox: true,
               ...result.paymentData,
             };
-            
+
             setIsModalOpen(false);
             setShowSplitSelector(false);
             window.payhere.startPayment(payment);
@@ -234,14 +268,16 @@ export default function CheckoutButton({
           if (typeof window !== 'undefined' && window.payhere) {
             const remainingUSD = Math.max(0, total - totalPaid);
 
-            // Configure callbacks
             window.payhere.onCompleted = function (orderId: string) {
               console.log("Remaining payment completed. OrderID:" + orderId);
               setIsFinalizing(true);
-              
+
               startTransition(async () => {
                 try {
-                  await recordPayment(session_id, guestToken, remainingUSD);
+                  const result = await recordPayment(session_id, guestToken, remainingUSD);
+                  if (result.success && result.orderedItems) {
+                    await safeRouteToKDS(result.orderedItems);
+                  }
                   router.push(`/t/${tableNumber}/success`);
                 } catch (err) {
                   console.error('Error recording remaining payment:', err);
@@ -261,12 +297,11 @@ export default function CheckoutButton({
               setError("PayHere error: " + err);
             };
 
-            // Start payment
             const payment = {
-              sandbox: true, // PayHere Sandbox mode
+              sandbox: true,
               ...result.paymentData,
             };
-            
+
             setIsModalOpen(false);
             window.payhere.startPayment(payment);
           } else {
@@ -309,14 +344,16 @@ export default function CheckoutButton({
           if (typeof window !== 'undefined' && window.payhere) {
             const amountUSD = result.amountUSD;
 
-            // Configure callbacks
             window.payhere.onCompleted = function (orderId: string) {
               console.log("My items payment completed. OrderID:" + orderId);
               setIsFinalizing(true);
-              
+
               startTransition(async () => {
                 try {
-                  await finalizeMyItemsPayment(session_id, guestToken, amountUSD);
+                  const result = await finalizeMyItemsPayment(session_id, guestToken, amountUSD);
+                  if (result.success && result.orderedItems) {
+                    await safeRouteToKDS(result.orderedItems);
+                  }
                   router.push(`/t/${tableNumber}/success`);
                 } catch (err) {
                   console.error('Error finalizing my items payment:', err);
@@ -336,12 +373,11 @@ export default function CheckoutButton({
               setError("PayHere error: " + err);
             };
 
-            // Start payment
             const payment = {
-              sandbox: true, // PayHere Sandbox mode
+              sandbox: true,
               ...result.paymentData,
             };
-            
+
             setIsModalOpen(false);
             window.payhere.startPayment(payment);
           } else {
@@ -381,6 +417,9 @@ export default function CheckoutButton({
         const result = await placeOrder(session_id, guestToken);
 
         if (result.success) {
+          if (result.orderedItems) {
+            await safeRouteToKDS(result.orderedItems);
+          }
           setIsModalOpen(false);
           router.push(`/t/${tableNumber}/success`);
         } else {
@@ -415,6 +454,9 @@ export default function CheckoutButton({
         const result = await placeOrder(session_id, guestToken);
 
         if (result.success) {
+          if (result.orderedItems) {
+            await safeRouteToKDS(result.orderedItems);
+          }
           router.push(`/t/${tableNumber}/success`);
         } else {
           setError(result.error || 'Failed to place order. Please try again.');
@@ -435,10 +477,8 @@ export default function CheckoutButton({
           {error}
         </div>
       )}
-      
-      {/* Action Bar with entrance animation */}
+
       <div className="w-full bg-[#FF5500] rounded-full p-2.5 flex items-center justify-between shadow-[0_8px_30px_rgba(255,85,0,0.35)] select-none animate-slide-up delay-300">
-        {/* Total Price or Remaining Balance on Left */}
         {totalPaid > 0 ? (
           <div className="flex flex-col ml-4 font-sans select-none">
             <span className="font-sans font-black text-white text-sm md:text-base leading-none">
@@ -454,7 +494,6 @@ export default function CheckoutButton({
           </span>
         )}
 
-        {/* Buttons on Right */}
         <div className="flex items-center gap-1.5">
           {hasAddedItems && (
             <button
@@ -475,21 +514,17 @@ export default function CheckoutButton({
         </div>
       </div>
 
-      {/* Checkout Modal */}
       {isModalOpen && (
         <div className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-[#0A0A0C]/98 border border-white/10 rounded-[2rem] p-4.5 w-full max-w-[240px] shadow-2xl relative animate-scale-up">
-            {/* Header */}
             <h2 className="text-[12.5px] font-syne font-black text-white text-center tracking-wider uppercase">
               {showSplitSelector ? 'Split Equally' : 'How to pay?'}
             </h2>
 
             {!showSplitSelector ? (
-              /* Options stack */
               <div className="flex flex-col gap-2 mt-3.5">
                 {totalPaid > 0 ? (
                   <>
-                    {/* Option: Pay Remaining Balance */}
                     <button
                       onClick={handlePayRemainingBalance}
                       disabled={isPending}
@@ -498,7 +533,6 @@ export default function CheckoutButton({
                       {isPending ? 'Processing...' : `Pay Remaining ($${Math.max(0, total - totalPaid).toFixed(2)})`}
                     </button>
 
-                    {/* Option: Pay Custom Split */}
                     <button
                       onClick={() => setShowSplitSelector(true)}
                       disabled={isPending}
@@ -507,7 +541,6 @@ export default function CheckoutButton({
                       Pay Split Share
                     </button>
 
-                    {/* Option 3: Pay My Items Only */}
                     {myItemsTotal > 0 && (
                       <button
                         onClick={handlePayMyItemsOnly}
@@ -520,7 +553,6 @@ export default function CheckoutButton({
                   </>
                 ) : (
                   <>
-                    {/* Option 1: Pay Full Bill */}
                     <button
                       onClick={handlePayFullBill}
                       disabled={isPending}
@@ -529,7 +561,6 @@ export default function CheckoutButton({
                       {isPending ? 'Processing...' : 'Pay Full Bill'}
                     </button>
 
-                    {/* Option 2: Split Equally */}
                     <button
                       onClick={() => setShowSplitSelector(true)}
                       disabled={isPending}
@@ -538,7 +569,6 @@ export default function CheckoutButton({
                       Split Equally
                     </button>
 
-                    {/* Option 3: Pay My Items Only */}
                     {myItemsTotal > 0 && (
                       <button
                         onClick={handlePayMyItemsOnly}
@@ -551,7 +581,6 @@ export default function CheckoutButton({
                   </>
                 )}
 
-                {/* Option 4: Pay Manually (Triggers checkout & success page) */}
                 <button
                   onClick={handlePayManually}
                   disabled={isPending}
@@ -561,7 +590,6 @@ export default function CheckoutButton({
                 </button>
               </div>
             ) : (
-              /* Split selector sub-view */
               <div className="flex flex-col items-center mt-3.5 space-y-4">
                 <div className="text-center w-full">
                   <p className="text-[9px] text-neutral-400 font-bold uppercase tracking-wider mb-2">
@@ -588,7 +616,6 @@ export default function CheckoutButton({
                   </div>
                 </div>
 
-                {/* Split calculation panel */}
                 <div className="w-full bg-white/5 rounded-2xl p-3 border border-white/5 space-y-1 font-sans">
                   <div className="flex justify-between text-[8px] text-neutral-400 font-semibold uppercase">
                     <span>Total Bill:</span>
@@ -600,7 +627,6 @@ export default function CheckoutButton({
                   </div>
                 </div>
 
-                {/* Confirm split payment action */}
                 <button
                   onClick={handlePaySplitShare}
                   disabled={isPending}
@@ -609,7 +635,6 @@ export default function CheckoutButton({
                   {isPending ? 'Processing...' : `Pay $${splitShareAmount.toFixed(2)}`}
                 </button>
 
-                {/* Back button */}
                 <button
                   onClick={() => setShowSplitSelector(false)}
                   disabled={isPending}
@@ -620,7 +645,6 @@ export default function CheckoutButton({
               </div>
             )}
 
-            {/* Footer */}
             {!showSplitSelector && (
               <button
                 onClick={() => {
@@ -636,15 +660,10 @@ export default function CheckoutButton({
           </div>
         </div>
       )}
-      <Script
-        src="https://www.payhere.lk/lib/payhere.js"
-        strategy="lazyOnload"
-      />
+      <Script src="https://www.payhere.lk/lib/payhere.js" strategy="lazyOnload" />
 
-      {/* Finalizing payment full screen loader */}
       {isFinalizing && (
         <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-fade-in">
-          {/* Custom golden spinner */}
           <div className="w-12 h-12 rounded-full border-4 border-[#FF5500]/10 border-t-[#FF5500] animate-spin mb-4" />
           <h3 className="text-white font-syne font-black text-sm tracking-widest uppercase">
             Finalizing Payment
@@ -657,4 +676,3 @@ export default function CheckoutButton({
     </div>
   );
 }
-
