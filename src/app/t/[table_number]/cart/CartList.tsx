@@ -293,6 +293,10 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
     return guestUnpaidSubtotal + myDeliveryFeeShare;
   }, [itemsWithPricing, currentGuestId, guestCount]);
 
+  const hasAddedItems = useMemo(() => {
+    return itemsWithPricing.some((item) => item.status === 'added');
+  }, [itemsWithPricing]);
+
   if (itemsWithPricing.length === 0) {
     return (
       <div className="flex-grow flex flex-col items-center justify-center text-center p-8 border border-white/10 rounded-3xl bg-[#061E29] min-h-[350px] animate-scale-up font-sans text-white">
@@ -325,10 +329,6 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
       </div>
     );
   }
-
-  const hasAddedItems = useMemo(() => {
-    return itemsWithPricing.some((item) => item.status === 'added');
-  }, [itemsWithPricing]);
 
   return (
     <div className={`flex-grow flex flex-col justify-between transition-opacity duration-300 ${isPending ? 'opacity-70' : 'opacity-100'}`}>
