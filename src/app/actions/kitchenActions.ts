@@ -1,6 +1,6 @@
 'use server';
 
-import { createServerClient } from '@/utils/supabase/server';
+import { supabaseAdmin } from '@/utils/supabase/admin';
 import { revalidatePath } from 'next/cache';
 
 export async function processOrderToKDS(
@@ -10,7 +10,7 @@ export async function processOrderToKDS(
     itemCategory: string
 ) {
     try {
-        const supabase = await createServerClient();
+        const supabase = supabaseAdmin;
 
         // 1. Cooking Load Balancer (Time-Window Aggregation)
         // Check if an existing batch in cooking_batches exists for this item_id with status = 'pending' created within the last 30 seconds.
@@ -134,7 +134,7 @@ export async function processOrderToKDS(
 
 export async function completeCookingBatch(batchId: string, chefId: string) {
     try {
-        const supabase = await createServerClient();
+        const supabase = supabaseAdmin;
 
         // 1. Update the cooking_batches status to 'ready' for this batchId.
         const { error: updateBatchError } = await supabase
@@ -193,7 +193,7 @@ export async function completeCookingBatch(batchId: string, chefId: string) {
 
 export async function startCookingBatch(batchId: string) {
     try {
-        const supabase = await createServerClient();
+        const supabase = supabaseAdmin;
         const { error } = await supabase
             .from('cooking_batches')
             .update({ status: 'cooking' })
