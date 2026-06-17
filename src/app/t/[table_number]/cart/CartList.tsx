@@ -326,6 +326,10 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
     );
   }
 
+  const hasAddedItems = useMemo(() => {
+    return itemsWithPricing.some((item) => item.status === 'added');
+  }, [itemsWithPricing]);
+
   return (
     <div className={`flex-grow flex flex-col justify-between transition-opacity duration-300 ${isPending ? 'opacity-70' : 'opacity-100'}`}>
       
@@ -459,6 +463,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
           total={total} 
           totalPaid={totalPaid} 
           myItemsTotal={myItemsTotal} 
+          hasAddedItems={hasAddedItems}
         />
       </div>
     </div>

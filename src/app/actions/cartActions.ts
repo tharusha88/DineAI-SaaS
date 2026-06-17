@@ -209,6 +209,26 @@ export async function finalizePaymentAndOrder(session_id: string, guest_token: s
         payment_method: 'payhere'
       });
 
+    // Close the session only if all items are fully served and paid
+    const { data: cartItemsForSession } = await supabaseAdmin
+      .from('cart_items')
+      .select('status')
+      .eq('session_id', session_id)
+      .in('status', ['ordered', 'served']);
+
+    const allServed = cartItemsForSession && cartItemsForSession.length > 0 && cartItemsForSession.every(item => item.status === 'served');
+
+    if (allServed) {
+      const { error: sessionUpdateError } = await supabaseAdmin
+        .from('sessions')
+        .update({ is_active: false, status: 'completed' })
+        .eq('id', session_id);
+
+      if (sessionUpdateError) {
+        console.error('Error closing session:', sessionUpdateError);
+      }
+    }
+
     return { success: true };
   } catch (err) {
     console.error('Unhandled error in finalizePaymentAndOrder:', err);
@@ -287,12 +307,29 @@ export async function recordPayment(session_id: string, guest_token: string, amo
     const totalPaid = (payments || []).reduce((sum, p) => sum + Number(p.amount), 0);
 
     // 6. If totalPaid >= totalBill, update all items to is_paid = true
+    // 6. If totalPaid >= totalBill, update all items to is_paid = true
     if (totalPaid >= totalBill - 0.05) { // allow small float buffer
       await supabaseAdmin
         .from('cart_items')
         .update({ is_paid: true })
         .eq('session_id', session_id)
         .in('status', ['ordered', 'served']);
+
+      // Close the session only if all items are fully served
+      const { data: cartItemsForSession } = await supabaseAdmin
+        .from('cart_items')
+        .select('status')
+        .eq('session_id', session_id)
+        .in('status', ['ordered', 'served']);
+
+      const allServed = cartItemsForSession && cartItemsForSession.length > 0 && cartItemsForSession.every(item => item.status === 'served');
+
+      if (allServed) {
+        await supabaseAdmin
+          .from('sessions')
+          .update({ is_active: false, status: 'completed' })
+          .eq('id', session_id);
+      }
     }
 
     return { success: true, totalPaid, totalBill, isFullyPaid: totalPaid >= totalBill - 0.05 };
@@ -358,6 +395,60 @@ export async function finalizeMyItemsPayment(
 
     if (updateOrderedServedError) {
       console.error('Error updating guest ordered/served items to paid:', updateOrderedServedError);
+    }
+
+    // 5. Calculate total bill of all items in ['ordered', 'served']
+    const { data: cartItems } = await supabaseAdmin
+      .from('cart_items')
+      .select('item_id, quantity')
+      .eq('session_id', session_id)
+      .in('status', ['ordered', 'served']);
+
+    const { data: menuItems } = await supabaseAdmin
+      .from('menu_items')
+      .select('id, price');
+
+    let totalBill = 2.00;
+    if (cartItems && menuItems) {
+      for (const item of cartItems) {
+        const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
+        if (matchedMenu) {
+          totalBill += Number(matchedMenu.price) * item.quantity;
+        }
+      }
+    }
+
+    // 6. Get sum of all payments for the session
+    const { data: payments } = await supabaseAdmin
+      .from('payments')
+      .select('amount')
+      .eq('session_id', session_id);
+
+    const totalPaid = (payments || []).reduce((sum, p) => sum + Number(p.amount), 0);
+
+    // 7. If totalPaid >= totalBill, close the session and ensure all items are paid
+    if (totalPaid >= totalBill - 0.05) {
+      await supabaseAdmin
+        .from('cart_items')
+        .update({ is_paid: true })
+        .eq('session_id', session_id)
+        .in('status', ['ordered', 'served']);
+
+      // Close the session only if all items are fully served
+      const { data: cartItemsForSession } = await supabaseAdmin
+        .from('cart_items')
+        .select('status')
+        .eq('session_id', session_id)
+        .in('status', ['ordered', 'served']);
+
+      const allServed = cartItemsForSession && cartItemsForSession.length > 0 && cartItemsForSession.every(item => item.status === 'served');
+
+      if (allServed) {
+        await supabaseAdmin
+          .from('sessions')
+          .update({ is_active: false, status: 'completed' })
+          .eq('id', session_id);
+      }
     }
 
     return { success: true };

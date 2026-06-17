@@ -18,13 +18,15 @@ interface CheckoutButtonProps {
   total: number;
   totalPaid?: number;
   myItemsTotal?: number;
+  hasAddedItems?: boolean;
 }
 
 export default function CheckoutButton({ 
   session_id, 
   total, 
   totalPaid = 0,
-  myItemsTotal = 0
+  myItemsTotal = 0,
+  hasAddedItems = false
 }: CheckoutButtonProps) {
   const router = useRouter();
   const params = useParams();
@@ -230,7 +232,7 @@ export default function CheckoutButton({
 
         if (result.success && result.paymentData) {
           if (typeof window !== 'undefined' && window.payhere) {
-            const remainingUSD = total - totalPaid;
+            const remainingUSD = Math.max(0, total - totalPaid);
 
             // Configure callbacks
             window.payhere.onCompleted = function (orderId: string) {
@@ -393,6 +395,37 @@ export default function CheckoutButton({
     });
   };
 
+  const handleSendToKitchen = () => {
+    setError(null);
+    const guestToken = localStorage.getItem('dineai_guest_token');
+
+    if (!guestToken) {
+      setError('Guest session not found. Please scan the QR code and join the table.');
+      return;
+    }
+
+    const tableNumber = params?.table_number as string;
+    if (!tableNumber) {
+      setError('Table information is missing from the URL.');
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const result = await placeOrder(session_id, guestToken);
+
+        if (result.success) {
+          router.push(`/t/${tableNumber}/success`);
+        } else {
+          setError(result.error || 'Failed to place order. Please try again.');
+        }
+      } catch (err) {
+        console.error('Error in send to kitchen:', err);
+        setError('A network or server error occurred. Please try again.');
+      }
+    });
+  };
+
   const splitShareAmount = total / splitCount;
 
   return (
@@ -409,7 +442,7 @@ export default function CheckoutButton({
         {totalPaid > 0 ? (
           <div className="flex flex-col ml-4 font-sans select-none">
             <span className="font-sans font-black text-white text-sm md:text-base leading-none">
-              ${(total - totalPaid).toFixed(2)}
+              ${Math.max(0, total - totalPaid).toFixed(2)}
             </span>
             <span className="text-[8px] text-white/80 font-extrabold uppercase tracking-wider mt-0.5 leading-none">
               Remaining
@@ -421,13 +454,25 @@ export default function CheckoutButton({
           </span>
         )}
 
-        {/* Checkout Button on Right (Opens modal) */}
-        <button
-          onClick={handleCheckoutClick}
-          className="bg-white hover:bg-neutral-50 text-black font-extrabold text-xs uppercase tracking-wider rounded-full px-8 py-3.5 flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer select-none"
-        >
-          Checkout
-        </button>
+        {/* Buttons on Right */}
+        <div className="flex items-center gap-1.5">
+          {hasAddedItems && (
+            <button
+              onClick={handleSendToKitchen}
+              disabled={isPending}
+              className="bg-white/15 hover:bg-white/25 border border-white/20 text-white font-extrabold text-[9.5px] md:text-[10px] uppercase tracking-wider rounded-full px-3.5 py-3 flex items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer select-none disabled:opacity-50"
+            >
+              {isPending ? 'Ordering...' : 'Confirm Order'}
+            </button>
+          )}
+
+          <button
+            onClick={handleCheckoutClick}
+            className="bg-white hover:bg-neutral-50 text-black font-extrabold text-[9.5px] md:text-[10px] uppercase tracking-wider rounded-full px-4 py-3 flex items-center justify-center gap-1 transition-all active:scale-[0.98] cursor-pointer select-none"
+          >
+            Checkout
+          </button>
+        </div>
       </div>
 
       {/* Checkout Modal */}
@@ -450,7 +495,7 @@ export default function CheckoutButton({
                       disabled={isPending}
                       className="w-full bg-[#FF5500] hover:bg-[#FF6611] text-white font-extrabold text-[9.5px] uppercase tracking-wider rounded-2xl py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-md select-none border border-transparent disabled:opacity-50"
                     >
-                      {isPending ? 'Processing...' : `Pay Remaining ($${(total - totalPaid).toFixed(2)})`}
+                      {isPending ? 'Processing...' : `Pay Remaining ($${Math.max(0, total - totalPaid).toFixed(2)})`}
                     </button>
 
                     {/* Option: Pay Custom Split */}
