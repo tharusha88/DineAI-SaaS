@@ -19,6 +19,7 @@ interface MenuItem {
   imageUrl: string;
   chefAvatar?: string;
   chefEmail?: string;
+  reviewsCount?: number | null;
 }
 
 interface ItemClientProps {
@@ -221,7 +222,9 @@ export default function ItemClient({
               <span className="text-[11px] text-neutral-400 font-sans font-semibold flex items-center gap-0.5">
                 <span className="text-[#FF7A00]">★</span>
                 <span>{item.rating.toFixed(1)}/5</span>
-                <span className="text-neutral-500 font-normal ml-0.5">(500+Review)</span>
+                <span className="text-neutral-500 font-normal ml-0.5">
+                  ({item.reviewsCount !== undefined && item.reviewsCount !== null ? item.reviewsCount : 120}+ Reviews)
+                </span>
               </span>
             </div>
 

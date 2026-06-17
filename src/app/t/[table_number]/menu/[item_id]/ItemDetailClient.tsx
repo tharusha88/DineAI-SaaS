@@ -19,6 +19,8 @@ interface MenuItem {
   chef?: string;
   chefEmail?: string;
   chefAvatar?: string;
+  rating?: number | null;
+  reviewsCount?: number | null;
 }
 
 interface ItemDetailClientProps {
@@ -79,11 +81,14 @@ export default function ItemDetailClient({
 
   // Generate rating and review count dynamically if not in database
   const { rating, reviews } = React.useMemo(() => {
+    if (item.rating !== undefined && item.rating !== null) {
+      return { rating: Number(item.rating).toFixed(1), reviews: item.reviewsCount || 120 };
+    }
     const charSum = item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
     const ratingVal = ((charSum % 5) * 0.1 + 4.5).toFixed(1);
     const reviewsVal = Math.floor((charSum * 7) % 400 + 80);
     return { rating: ratingVal, reviews: reviewsVal };
-  }, [item.name]);
+  }, [item]);
 
   return (
     <div className="flex-grow min-h-full bg-background text-text flex flex-col antialiased overflow-hidden relative">

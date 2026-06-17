@@ -297,10 +297,14 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
             filteredItems.map((item, index) => {
               const animClass = index % 2 === 0 ? 'animate-slide-in-left' : 'animate-slide-in-right';
               
-              // Calculate dynamic rating and review counts for visual excellence
-              const charSum = item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-              const rating = ((charSum % 5) * 0.1 + 4.5).toFixed(1);
-              const reviews = Math.floor((charSum * 7) % 400 + 80);
+              // Calculate dynamic rating and review counts for visual excellence, or use DB values
+              const rating = item.rating !== undefined && item.rating !== null
+                ? Number(item.rating).toFixed(1)
+                : (((item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) % 5) * 0.1) + 4.5).toFixed(1);
+              
+              const reviews = item.reviewsCount !== undefined && item.reviewsCount !== null
+                ? item.reviewsCount
+                : Math.floor((item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) * 7) % 400 + 80);
 
               return (
                 <div
