@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import { supabase } from '@/utils/supabase/client';
 
 interface CartItem {
@@ -10,6 +11,7 @@ interface CartItem {
   item_id: string;
   quantity: number;
   status: string;
+  is_paid?: boolean;
 }
 
 interface MenuItem {
@@ -22,9 +24,10 @@ interface MenuItem {
 interface FloatingCartBarProps {
   session_id: string;
   menuItems: MenuItem[];
+  tableNumber: string;
 }
 
-export default function FloatingCartBar({ session_id, menuItems }: FloatingCartBarProps) {
+export default function FloatingCartBar({ session_id, menuItems, tableNumber }: FloatingCartBarProps) {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
 
   // 1. Fetch current cart items for the session on mount
@@ -80,41 +83,58 @@ export default function FloatingCartBar({ session_id, menuItems }: FloatingCartB
   }, [session_id]);
 
   // 3. Compute totals dynamically
+  // Include added items, plus ordered/served items that are not yet paid
   const totals = useMemo(() => {
     let totalItems = 0;
     let totalPrice = 0;
+    let hasUnpaidOrdered = false;
 
     cartItems.forEach((item) => {
-      totalItems += item.quantity;
-      const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
-      if (matchedMenu) {
-        totalPrice += matchedMenu.price * item.quantity;
+      const isUnpaid = !item.is_paid;
+      const isAdded = item.status === 'added';
+      const isOrderedOrServed = ['ordered', 'served'].includes(item.status);
+
+      if (isAdded || (isOrderedOrServed && isUnpaid)) {
+        totalItems += item.quantity;
+        const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
+        if (matchedMenu) {
+          totalPrice += matchedMenu.price * item.quantity;
+        }
+        if (isOrderedOrServed) {
+          hasUnpaidOrdered = true;
+        }
       }
     });
 
-    return { totalItems, totalPrice };
+    return { totalItems, totalPrice, hasUnpaidOrdered };
   }, [cartItems, menuItems]);
 
-  // Hide the bar if there are no items
+  // Hide the bar if there are no items to pay
   if (totals.totalItems === 0) {
     return null;
   }
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-md border-t border-text/10 px-4 py-3 pb-6 md:pb-6 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] animate-slide-up">
-      <div className="max-w-md mx-auto">
-        <button className="w-full bg-primary hover:bg-primary/95 text-primary-foreground font-bold rounded-xl py-3.5 px-4 shadow-lg shadow-primary/20 active:scale-[0.98] transition-all flex items-center justify-between text-sm cursor-pointer select-none">
-          <div className="flex items-center gap-2">
-            <span className="bg-primary-foreground/20 text-primary-foreground px-2.5 py-0.5 rounded-full text-xs font-black">
+    <div className="fixed bottom-0 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:max-w-md z-50 bg-background/85 backdrop-blur-xl border-t border-border-custom px-4 py-4 pb-8 md:pb-8 shadow-[0_-12px_40px_rgba(0,0,0,0.15)] animate-slide-up">
+      <div className="w-full">
+        <Link
+          href={`/t/${tableNumber}/cart`}
+          className="w-full bg-primary hover:bg-primary/95 text-primary-foreground font-black tracking-widest uppercase rounded-xl py-4 px-5 shadow-lg shadow-primary/20 active:scale-[0.99] transition-all flex items-center justify-between text-xs cursor-pointer select-none"
+        >
+          <div className="flex items-center gap-3">
+            <span className="bg-primary-foreground/20 text-primary-foreground px-3 py-1 rounded-lg text-[10px] font-black">
               {totals.totalItems}
             </span>
-            <span className="text-primary-foreground font-bold">View Cart</span>
+            <span className="text-primary-foreground font-bold tracking-widest">
+              {totals.hasUnpaidOrdered ? 'View Cart & Pay' : 'View Cart'}
+            </span>
           </div>
-          <span className="font-black text-primary-foreground">
+          <span className="font-sans font-black text-primary-foreground text-sm">
             ${totals.totalPrice.toFixed(2)}
           </span>
-        </button>
+        </Link>
       </div>
     </div>
   );
 }
+

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { joinTable } from '@/app/actions/joinTable';
 
@@ -20,23 +20,48 @@ export default function JoinTableForm({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Pre-fill nickname from localStorage if it exists for return customers
+  // Slider State
+  const [dragX, setDragX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [startX, setStartX] = useState(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<HTMLButtonElement>(null);
+
+  const [containerWidth, setContainerWidth] = useState(340);
+
+
+  // Track container width for precise animation offsets
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedNickname = localStorage.getItem('dineai_guest_nickname');
-      if (savedNickname) {
-        const timer = setTimeout(() => {
-          setNickname(savedNickname);
-        }, 0);
-        return () => clearTimeout(timer);
-      }
+    if (containerRef.current) {
+      setContainerWidth(containerRef.current.offsetWidth);
     }
+    const handleResize = () => {
+      if (containerRef.current) {
+        setContainerWidth(containerRef.current.offsetWidth);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!nickname.trim()) return;
+  const trackText = hasActiveSession ? 'Slide to Join Session' : 'Slide to Start Session';
+  const characters = trackText.split('');
 
+  const getCharOpacity = (index: number) => {
+    const charWidth = 7.5;
+    const estimatedTextWidth = characters.length * charWidth;
+    const textStart = (containerWidth - estimatedTextWidth) / 2;
+    const charPos = textStart + index * charWidth;
+    const handleRight = dragX + 50; // dragX + handleWidth (44) + padding (6)
+
+    const distance = charPos - handleRight;
+    
+    if (distance <= 0) return 0;
+    if (distance >= 15) return 1;
+    return distance / 15;
+  };
+
+  const executeJoin = async (nameVal: string) => {
     setIsLoading(true);
     setErrorMessage(null);
 
@@ -51,12 +76,12 @@ export default function JoinTableForm({
       }
 
       // Save nickname for future visits
-      localStorage.setItem('dineai_guest_nickname', nickname.trim());
+      localStorage.setItem('dineai_guest_nickname', nameVal.trim());
 
       // 2. Call the Server Action
       const result = await joinTable({
         tableId,
-        nickname: nickname.trim(),
+        nickname: nameVal.trim(),
         guestToken,
       });
 
@@ -66,46 +91,95 @@ export default function JoinTableForm({
       } else {
         setErrorMessage(result.error || 'Failed to join table. Please try again.');
         setIsLoading(false);
+        setDragX(0); // Reset slider
       }
     } catch (error) {
       console.error('Error joining table:', error);
       setErrorMessage('A network error occurred. Please check your connection.');
       setIsLoading(false);
+      setDragX(0); // Reset slider
     }
   };
 
-  return (
-    <div className="w-full bg-background/80 backdrop-blur-xl rounded-2xl shadow-xl border border-text/10 p-6 md:p-8 transition-all">
-      <div className="text-center mb-6">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 text-primary mb-3">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={1.5}
-            stroke="currentColor"
-            className="w-6 h-6"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z"
-            />
-          </svg>
-        </div>
-        <h2 className="text-xl font-bold text-text tracking-tight">
-          {hasActiveSession ? 'Join Dining Table' : 'Start Dining Session'}
-        </h2>
-        <p className="text-sm text-text/60 mt-2">
-          {hasActiveSession
-            ? 'There is an active session. Join your friends to start ordering!'
-            : `Be the first to scan. Start a session for Table ${tableNumber}`}
-        </p>
-      </div>
+  const getClientX = (e: MouseEvent | TouchEvent | React.MouseEvent | React.TouchEvent) => {
+    if ('touches' in e) {
+      return e.touches[0].clientX;
+    }
+    return e.clientX;
+  };
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+  const startDrag = (e: React.MouseEvent | React.TouchEvent) => {
+    if (isLoading) return;
+    if (!nickname.trim()) {
+      const inputEl = document.getElementById('nickname');
+      if (inputEl) {
+        inputEl.focus();
+      }
+      setErrorMessage('Please enter a nickname first.');
+      return;
+    }
+    setIsDragging(true);
+    setStartX(getClientX(e) - dragX);
+  };
+
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const handleMove = (e: MouseEvent | TouchEvent) => {
+      if (!containerRef.current || !handleRef.current) return;
+      const containerWidth = containerRef.current.offsetWidth;
+      const handleWidth = handleRef.current.offsetWidth;
+      const maxDrag = containerWidth - handleWidth - 12; // 12px padding/border allowance
+      
+      const clientX = getClientX(e);
+      let currentDrag = clientX - startX;
+      if (currentDrag < 0) currentDrag = 0;
+      if (currentDrag > maxDrag) currentDrag = maxDrag;
+      setDragX(currentDrag);
+    };
+
+    const handleEnd = () => {
+      setIsDragging(false);
+      if (!containerRef.current || !handleRef.current) return;
+      const containerWidth = containerRef.current.offsetWidth;
+      const handleWidth = handleRef.current.offsetWidth;
+      const maxDrag = containerWidth - handleWidth - 12;
+
+      if (dragX >= maxDrag * 0.85) {
+        // Snap to end & trigger action
+        setDragX(maxDrag);
+        executeJoin(nickname);
+      } else {
+        // Snap back to start
+        setDragX(0);
+      }
+    };
+
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleEnd);
+    window.addEventListener('touchmove', handleMove, { passive: false });
+    window.addEventListener('touchend', handleEnd);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMove);
+      window.removeEventListener('mouseup', handleEnd);
+      window.removeEventListener('touchmove', handleMove);
+      window.removeEventListener('touchend', handleEnd);
+    };
+  }, [isDragging, startX, dragX, nickname, isLoading]);
+
+  // Reset slider if loading is turned off (e.g. error)
+  useEffect(() => {
+    if (!isLoading && dragX > 0) {
+      setDragX(0);
+    }
+  }, [isLoading]);
+
+  return (
+    <div className="w-full flex flex-col transition-all bg-transparent relative justify-end">
+      <div className="space-y-4 shrink-0 pb-4 w-full">
         {errorMessage && (
-          <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs rounded-xl flex items-start gap-2 animate-fade-in">
+          <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-xs rounded-xl flex items-start gap-2 animate-fade-in font-sans">
             <svg
               xmlns="http://www.w3.org/2000/svg"
               fill="none"
@@ -120,14 +194,11 @@ export default function JoinTableForm({
                 d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
               />
             </svg>
-            <span>{errorMessage}</span>
+            <span className="font-medium">{errorMessage}</span>
           </div>
         )}
 
-        <div>
-          <label htmlFor="nickname" className="block text-xs font-semibold uppercase tracking-wider text-text/50 mb-2">
-            Your Nickname
-          </label>
+        <div className="w-full animate-slide-in-left delay-500">
           <input
             type="text"
             id="nickname"
@@ -135,26 +206,69 @@ export default function JoinTableForm({
             disabled={isLoading}
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
-            placeholder="e.g. Alex, Emma, Sarah"
-            className="w-full px-4 py-3 bg-accent/5 border border-text/10 rounded-xl text-text placeholder-text/40 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-base disabled:opacity-60"
+            placeholder="Guest Nickname"
+            className="w-full px-5 py-4 bg-[#0D0E10] border border-neutral-800 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:border-[#FF5500]/60 focus:ring-1 focus:ring-[#FF5500]/25 transition-all text-sm disabled:opacity-60 font-sans shadow-inner"
             maxLength={20}
           />
         </div>
 
-        <button
-          type="submit"
-          disabled={isLoading || !nickname.trim()}
-          className="w-full py-3.5 px-4 bg-primary hover:bg-primary/95 text-primary-foreground font-semibold rounded-xl shadow-lg shadow-primary/10 focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 disabled:cursor-not-allowed transform active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
+        {/* Interactive "Slide to Join" Button */}
+        <div 
+          ref={containerRef}
+          className="relative w-full h-[58px] bg-[#0D0E10] border border-neutral-800 rounded-full flex items-center p-1.5 select-none overflow-hidden animate-slide-in-right delay-1000"
         >
-          {isLoading ? (
-            <span className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-          ) : hasActiveSession ? (
-            'Join Session'
-          ) : (
-            'Start Session'
-          )}
-        </button>
-      </form>
+          {/* Track Text with character-by-character fade out effect */}
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <span className="text-[13px] font-sans font-medium text-neutral-400 select-none flex">
+              {isLoading ? (
+                'Joining Session...'
+              ) : (
+                characters.map((char, idx) => (
+                  <span
+                    key={idx}
+                    style={{
+                      opacity: getCharOpacity(idx),
+                      transition: isDragging ? 'none' : 'opacity 0.25s ease-out',
+                      whiteSpace: char === ' ' ? 'pre' : 'normal'
+                    }}
+                  >
+                    {char}
+                  </span>
+                ))
+              )}
+            </span>
+          </div>
+
+          {/* Slider Handle */}
+          <button
+            ref={handleRef}
+            type="button"
+            onMouseDown={startDrag}
+            onTouchStart={startDrag}
+            style={{ 
+              transform: `translateX(${dragX}px)`,
+              transition: isDragging ? 'none' : 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
+            }}
+            disabled={isLoading}
+            className="w-11 h-11 rounded-full bg-[#FF5500] hover:bg-[#FF6611] flex items-center justify-center text-white shadow-lg active:scale-95 transition-colors cursor-grab active:cursor-grabbing z-10"
+          >
+            {isLoading ? (
+              <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                fill="none"
+                viewBox="0 0 24 24"
+                strokeWidth={3}
+                stroke="currentColor"
+                className="w-4 h-4 text-white"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+              </svg>
+            )}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

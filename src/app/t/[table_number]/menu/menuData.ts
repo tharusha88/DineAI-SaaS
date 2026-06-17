@@ -6,70 +6,118 @@ export interface MenuItem {
   description: string;
   imageUrl: string;
   popular: boolean;
+  kcal?: string;
+  time?: string;
+  location?: string;
+  chef?: string;
+  chefEmail?: string;
+  chefAvatar?: string;
 }
 
 export const DUMMY_MENU: MenuItem[] = [
   {
-    id: 'm1',
-    name: 'Truffle Butter Burger',
-    price: 18.99,
-    category: 'Mains',
-    description: 'Aged beef patty, black truffle butter, caramelized onions, and gruyère cheese on a toasted brioche bun.',
-    imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
-    popular: true,
-  },
-  {
-    id: 'm2',
-    name: 'Spicy Rigatoni Alla Vodka',
-    price: 21.50,
-    category: 'Mains',
-    description: 'House-made rigatoni tossed in a creamy vodka sauce infused with calabrian chiles and topped with fresh basil.',
-    imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80',
-    popular: false,
-  },
-  {
     id: 's1',
-    name: 'Crispy Brussels Sprouts',
-    price: 11.00,
+    name: 'Truffle Mushroom Arancini',
+    price: 14.00,
     category: 'Starters',
-    description: 'Tossed in a sweet chili glaze, finished with toasted sesame seeds and fresh lime zest.',
-    imageUrl: 'https://images.unsplash.com/photo-1608039783021-d11e80eddf46?auto=format&fit=crop&w=600&q=80',
+    description: 'Crispy risotto balls stuffed with wild mushrooms and truffle-infused mozzarella, served with garlic aioli.',
+    imageUrl: 'https://images.unsplash.com/photo-1541532713592-79a0317b6b77?auto=format&fit=crop&w=600&q=80',
     popular: true,
+    kcal: '380 Kcal',
+    time: '12 min',
+    location: 'Appetizer Station',
+    chef: 'Taylor Lois',
+    chefEmail: 'taylorlois@gmail.com',
+    chefAvatar: 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor'
   },
   {
     id: 's2',
-    name: 'Tuna Tartare Tacos',
-    price: 16.00,
+    name: 'Salmon Avocado Tartare',
+    price: 18.00,
     category: 'Starters',
-    description: 'Ahi tuna, avocado crema, soy-ginger glaze in crispy wonton shells (3 pieces).',
+    description: 'Raw sashimi-grade Atlantic salmon, avocado, capers, citrus vinaigrette, served with crispy wonton chips.',
     imageUrl: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80',
     popular: false,
+    kcal: '290 Kcal',
+    time: '10 min',
+    location: 'Cold Bar',
+    chef: 'Taylor Lois',
+    chefEmail: 'taylorlois@gmail.com',
+    chefAvatar: 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor'
+  },
+  {
+    id: 'm1',
+    name: 'Wagyu Beef Ribeye',
+    price: 65.00,
+    category: 'Mains',
+    description: 'Pan-seared A5 Wagyu ribeye steak with red wine reduction, roasted asparagus, and potato purée.',
+    imageUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80',
+    popular: true,
+    kcal: '850 Kcal',
+    time: '25 min',
+    location: 'Grill Station',
+    chef: 'Taylor Lois',
+    chefEmail: 'taylorlois@gmail.com',
+    chefAvatar: 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor'
+  },
+  {
+    id: 'm2',
+    name: 'Lobster Fettuccine',
+    price: 38.00,
+    category: 'Mains',
+    description: 'Fresh house-made fettuccine pasta with half lobster tail, cherry tomatoes, and rich butter sauce.',
+    imageUrl: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80',
+    popular: false,
+    kcal: '680 Kcal',
+    time: '18 min',
+    location: 'Pasta Station',
+    chef: 'Taylor Lois',
+    chefEmail: 'taylorlois@gmail.com',
+    chefAvatar: 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor'
   },
   {
     id: 'b1',
-    name: 'Rosemary Paloma',
-    price: 14.00,
+    name: 'Hibiscus Ginger Mocktail',
+    price: 9.00,
     category: 'Beverages',
-    description: 'Reposado tequila, fresh grapefruit juice, lime, rosemary simple syrup, and sparkling water.',
-    imageUrl: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80',
+    description: 'Infused hibiscus flowers, fresh lime juice, organic ginger beer, and mint sprig.',
+    imageUrl: 'https://images.unsplash.com/photo-1497534446932-c925b458314e?auto=format&fit=crop&w=600&q=80',
     popular: false,
+    kcal: '110 Kcal',
+    time: '5 min',
+    location: 'Cocktail Bar',
+    chef: 'Taylor Lois',
+    chefEmail: 'taylorlois@gmail.com',
+    chefAvatar: 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor'
   },
   {
     id: 'b2',
-    name: 'Cold Brew Espresso Tonic',
-    price: 6.50,
+    name: 'Smoked Rose Old Fashioned',
+    price: 16.00,
     category: 'Beverages',
-    description: 'Double shot of single-origin espresso, premium tonic water, and a twist of orange peel.',
-    imageUrl: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80',
+    description: 'Premium bourbon, angostura bitters, house rose syrup, smoked with cedar wood.',
+    imageUrl: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=600&q=80',
     popular: false,
+    kcal: '160 Kcal',
+    time: '6 min',
+    location: 'Cocktail Bar',
+    chef: 'Taylor Lois',
+    chefEmail: 'taylorlois@gmail.com',
+    chefAvatar: 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor'
   },
   {
     id: 'd1',
-    name: 'Warm Lava Cake',
-    price: 12.00,
+    name: 'Matcha Lava Cake',
+    price: 15.00,
     category: 'Desserts',
-    description: 'Decadent chocolate cake with a molten center, served with Madagascan vanilla bean gelato.',
-    imageUrl: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=600&q=80',
+    description: 'Warm white chocolate and premium Uji matcha lava cake with black sesame gelato.',
+    imageUrl: 'https://images.unsplash.com/photo-1536680465769-2365207b035e?auto=format&fit=crop&w=600&q=80',
     popular: true,
+    kcal: '420 Kcal',
+    time: '15 min',
+    location: 'Dessert Bar',
+    chef: 'Taylor Lois',
+    chefEmail: 'taylorlois@gmail.com',
+    chefAvatar: 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor'
   }
 ];
