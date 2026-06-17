@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { supabaseAdmin } from '@/utils/supabase/admin';
 import CartList from './CartList';
+import CallWaiterButton from '@/components/CallWaiterButton';
 
 interface PageProps {
   params: Promise<{
@@ -102,14 +103,7 @@ export default async function CartPage({ params }: PageProps) {
             Cart
           </h1>
 
-          <button
-            type="button"
-            className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer shadow-md"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 12.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5ZM12 18.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z" />
-            </svg>
-          </button>
+          <CallWaiterButton sessionId={activeSession.id} tableNumber={table_number} size="sm" />
         </div>
       </header>
 
