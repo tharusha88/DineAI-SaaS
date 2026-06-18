@@ -138,7 +138,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
       <header className="w-full bg-transparent px-4 pt-10 pb-4 transition-all shrink-0">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="space-y-1">
-            <span className="text-[10px] font-sans font-black uppercase tracking-widest text-[#FF5500]">
+            <span className="text-[10px] font-sans font-black uppercase tracking-widest text-primary">
               Table {tableNumber}
             </span>
             <h1 className="text-2xl font-syne font-extrabold text-white tracking-tight leading-none">
@@ -170,7 +170,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                 />
               </svg>
               {cartItemCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-[#FF5500] text-white text-[9.5px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-[#061E29] animate-scale-up">
+                <span className="absolute -top-1 -right-1 bg-primary text-white text-[9.5px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-[#061E29] animate-scale-up">
                   {cartItemCount}
                 </span>
               )}
@@ -203,7 +203,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                       height="16"
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke={isActive ? '#FFFFFF' : '#ff5900'}
+                      stroke={isActive ? '#FFFFFF' : 'hsl(var(--primary))'}
                       strokeWidth={1.5}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -222,7 +222,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                       height="16"
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke={isActive ? '#FFFFFF' : '#ff5900'}
+                      stroke={isActive ? '#FFFFFF' : 'hsl(var(--primary))'}
                       strokeWidth={1.5}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -244,7 +244,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                       height="16"
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke={isActive ? '#FFFFFF' : '#ff5900'}
+                      stroke={isActive ? '#FFFFFF' : 'hsl(var(--primary))'}
                       strokeWidth={1.5}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -263,7 +263,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                       height="16"
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke={isActive ? '#FFFFFF' : '#ff5900'}
+                      stroke={isActive ? '#FFFFFF' : 'hsl(var(--primary))'}
                       strokeWidth={1.5}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -287,7 +287,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
           <h2 className="text-lg font-syne font-bold text-white tracking-tight">
             {selectedCategory === 'Popular' ? 'Popular Items' : `${selectedCategory} Category`}
           </h2>
-          <span className="text-xs text-[#FF5500] font-sans font-bold hover:underline cursor-pointer">
+          <span className="text-xs text-primary font-sans font-bold hover:underline cursor-pointer">
             See all
           </span>
         </div>
@@ -351,7 +351,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                     {/* Circular arrow icon */}
                     <Link
                       href={`/t/${tableNumber}/menu/${item.id}`}
-                      className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-[#FF5500] shadow-md group-hover:bg-[#FF5500] group-hover:text-white transition-colors shrink-0 cursor-pointer"
+                      className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-primary shadow-md group-hover:bg-primary group-hover:text-white transition-colors shrink-0 cursor-pointer"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"

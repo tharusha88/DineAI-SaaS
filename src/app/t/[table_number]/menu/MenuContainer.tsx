@@ -88,6 +88,15 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [brandName, setBrandName] = useState('DineAI');
+  const [brandLogo, setBrandLogo] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    const savedName = localStorage.getItem('dineai_brand_name');
+    const savedLogo = localStorage.getItem('dineai_brand_logo');
+    if (savedName) setBrandName(savedName);
+    if (savedLogo) setBrandLogo(savedLogo);
+  }, []);
 
   // Client-side filtering logic
   const filteredItems = useMemo(() => {
@@ -123,10 +132,15 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-zinc-200/50 dark:border-zinc-800/50 px-4 py-4 transition-all">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex flex-col">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-500">
-              DineAI portal
-            </span>
-            <h1 className="text-lg font-black tracking-tight flex items-center gap-1.5">
+            {brandLogo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={brandLogo} alt="Logo" className="h-5.5 object-contain self-start mb-0.5 select-none" />
+            ) : (
+              <span className="text-xs font-bold uppercase tracking-wider text-primary">
+                {brandName} portal
+              </span>
+            )}
+            <h1 className="text-lg font-black tracking-tight flex items-center gap-1.5 mt-0.5">
               <span>Table {tableNumber}</span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 font-normal border border-zinc-200/50 dark:border-zinc-700/50">
                 Menu
@@ -151,7 +165,7 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
               />
             </svg>
             {totalCartItems > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-r from-amber-500 to-orange-600 text-[10px] font-black text-white ring-2 ring-white dark:ring-zinc-900 animate-scale-in">
+              <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-black text-white ring-2 ring-white dark:ring-zinc-900 animate-scale-in">
                 {totalCartItems}
               </span>
             )}
@@ -182,7 +196,7 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
             placeholder="Search delicious dishes..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-900 dark:text-zinc-50 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all text-sm shadow-sm"
+            className="w-full pl-10 pr-4 py-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-zinc-900 dark:text-zinc-50 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all text-sm shadow-sm"
           />
         </div>
 
@@ -196,7 +210,7 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/10'
+                    ? 'bg-primary text-white shadow-md shadow-primary/10'
                     : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border border-zinc-200/60 dark:border-zinc-800/80 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
@@ -225,7 +239,7 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
                       className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                     />
                     {item.popular && (
-                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-amber-500/90 text-[9px] font-black text-white uppercase rounded-md tracking-wider">
+                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 bg-primary/90 text-[9px] font-black text-white uppercase rounded-md tracking-wider">
                         ★ Pop
                       </span>
                     )}
@@ -238,7 +252,7 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
                         <h3 className="font-bold text-zinc-900 dark:text-zinc-100 text-sm md:text-base leading-snug line-clamp-1">
                           {item.name}
                         </h3>
-                        <span className="font-black text-amber-600 dark:text-amber-400 text-sm shrink-0">
+                        <span className="font-black text-primary text-sm shrink-0">
                           ${item.price.toFixed(2)}
                         </span>
                       </div>
@@ -288,7 +302,7 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
                       ) : (
                         <button
                           onClick={() => updateQuantity(item.id, 1)}
-                          className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-full shadow-sm hover:shadow active:scale-95 transition-all cursor-pointer flex items-center gap-1"
+                          className="px-3.5 py-1.5 bg-primary hover:bg-primary/90 text-white font-bold text-xs rounded-full shadow-sm hover:shadow active:scale-95 transition-all cursor-pointer flex items-center gap-1"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"

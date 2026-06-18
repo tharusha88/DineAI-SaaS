@@ -64,7 +64,7 @@ export default async function ItemDetailPage({ params }: PageProps) {
     
     let matchingChefs = chefs.filter(chef => {
       if (!chef.culinary_tags) return false;
-      return chef.culinary_tags.some(tag => {
+      return chef.culinary_tags.some((tag: string) => {
         const t = tag.toLowerCase();
         return t.includes(normalizedCategory) || 
                normalizedCategory.includes(t) ||

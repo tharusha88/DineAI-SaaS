@@ -39,6 +39,12 @@ export default function SuccessClient({
 }: SuccessClientProps) {
   const [cartItems, setCartItems] = useState<CartItem[]>(initialCartItems);
   const [payments, setPayments] = useState<any[]>([]);
+  const [brandName, setBrandName] = useState('DineAI');
+
+  useEffect(() => {
+    const savedName = localStorage.getItem('dineai_brand_name');
+    if (savedName) setBrandName(savedName);
+  }, []);
 
   // Sync with Supabase Realtime to update status (e.g. from 'ordered' to 'served')
   useEffect(() => {
@@ -288,7 +294,7 @@ export default function SuccessClient({
                 />
               </svg>
               {addedCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-[#FF5500] text-white text-[8px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center border border-[#061E29] animate-scale-up">
+                <span className="absolute -top-1 -right-1 bg-primary text-white text-[8px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center border border-[#061E29] animate-scale-up">
                   {addedCount}
                 </span>
               )}
@@ -310,17 +316,17 @@ export default function SuccessClient({
                 viewBox="0 0 24 24"
                 strokeWidth={3}
                 stroke="currentColor"
-                className="w-10 h-10 text-[#FF5500]"
+                className="w-10 h-10 text-primary"
               >
                 <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
               </svg>
               {/* Outer pulsing ring */}
-              <div className="absolute inset-0 rounded-full border border-[#FF5500]/40 animate-ping opacity-25 pointer-events-none" />
+              <div className="absolute inset-0 rounded-full border border-primary/40 animate-ping opacity-25 pointer-events-none" />
             </div>
           </div>
 
           <div className="space-y-2">
-            <div className="inline-flex px-3.5 py-1.5 rounded-full bg-[#FF5500]/10 text-[#FF5500] border border-[#FF5500]/25 text-[10px] font-black uppercase tracking-widest font-sans">
+            <div className="inline-flex px-3.5 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/25 text-[10px] font-black uppercase tracking-widest font-sans">
               Success
             </div>
             <h1 className="text-3xl font-serif font-black tracking-tight text-white">
@@ -335,7 +341,7 @@ export default function SuccessClient({
         {/* Dynamic Stepper Section */}
         <div className="bg-white/5 border border-white/10 rounded-3xl p-5 space-y-4 animate-slide-up delay-200">
           <div className="flex justify-between items-center pb-2 border-b border-white/5">
-            <h2 className="text-xs font-syne font-black uppercase tracking-widest text-[#FF5500]">
+            <h2 className="text-xs font-syne font-black uppercase tracking-widest text-primary">
               Live Order Tracker
             </h2>
             <div className="flex items-center gap-1.5 bg-green-500/10 text-green-400 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-green-500/20">
@@ -352,7 +358,7 @@ export default function SuccessClient({
             {/* Step 1: Confirmed */}
             <div className="flex gap-4 relative">
               <div className="absolute left-[-1px] flex items-center justify-center">
-                <div className="w-5 h-5 rounded-full bg-[#FF5500] text-white flex items-center justify-center shadow-md shadow-[#FF5500]/25 z-10">
+                <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shadow-md shadow-primary/25 z-10">
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-3 h-3">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                   </svg>
@@ -368,13 +374,13 @@ export default function SuccessClient({
             <div className="flex gap-4 relative">
               <div className="absolute left-[-1px] flex items-center justify-center">
                 {currentStage === 2 ? (
-                  <div className="w-5 h-5 rounded-full bg-[#FF5500] text-white flex items-center justify-center shadow-md shadow-[#FF5500]/30 animate-pulse z-10">
+                  <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shadow-md shadow-primary/30 animate-pulse z-10">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3 animate-spin">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
                     </svg>
                   </div>
                 ) : currentStage > 2 ? (
-                  <div className="w-5 h-5 rounded-full bg-[#FF5500] text-white flex items-center justify-center shadow-md shadow-[#FF5500]/25 z-10">
+                  <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shadow-md shadow-primary/25 z-10">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-3 h-3">
                       <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
                     </svg>
@@ -436,13 +442,13 @@ export default function SuccessClient({
                     </svg>
                   </div>
                 ) : paymentStatus === 'partial' ? (
-                  <div className="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center shadow-md shadow-amber-500/30 animate-pulse z-10">
+                  <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shadow-md shadow-primary/30 animate-pulse z-10">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3 animate-spin">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
                     </svg>
                   </div>
                 ) : (
-                  <div className="w-5 h-5 rounded-full bg-amber-500/10 border border-amber-500/40 text-amber-500 flex items-center justify-center shadow-md shadow-amber-500/15 z-10 animate-pulse">
+                  <div className="w-5 h-5 rounded-full bg-primary/10 border border-primary/40 text-primary flex items-center justify-center shadow-md shadow-primary/15 z-10 animate-pulse">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-3 h-3">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                     </svg>
@@ -452,7 +458,7 @@ export default function SuccessClient({
               <div className="pl-6 flex flex-col gap-0.5">
                 <span className={`text-xs font-sans font-bold ${
                   paymentStatus === 'paid' ? 'text-white' : 
-                  paymentStatus === 'partial' ? 'text-[#FF5500] font-black' : 'text-neutral-500'
+                  paymentStatus === 'partial' ? 'text-primary font-black' : 'text-neutral-500'
                 }`}>
                   {paymentStatus === 'paid' ? 'Payment Verified (PayHere)' : 
                    paymentStatus === 'partial' ? 'Partially Paid' : 'Awaiting Payment'}
@@ -476,13 +482,13 @@ export default function SuccessClient({
             {/* Receipt Watermark header */}
             <div className="flex justify-between items-start mb-6">
               <div>
-                <h3 className="text-[10px] font-sans font-black uppercase tracking-widest text-[#FF5500]">
+                <h3 className="text-[10px] font-sans font-black uppercase tracking-widest text-primary">
                   GUEST RECEIPT
                 </h3>
                 <span className="text-[9px] text-neutral-400 font-medium">Session: {sessionId.substring(0, 8).toUpperCase()}</span>
               </div>
               <div className="text-right">
-                <span className="text-xs font-serif font-black text-white italic">DineAI</span>
+                <span className="text-xs font-serif font-black text-white italic">{brandName}</span>
               </div>
             </div>
 
@@ -520,7 +526,7 @@ export default function SuccessClient({
               </div>
               <div className="flex justify-between items-center pt-3 border-t border-white/5">
                 <span className="font-bold text-neutral-200">Amount Charged</span>
-                <span className="text-base font-black text-[#FF5500]">${total.toFixed(2)}</span>
+                <span className="text-base font-black text-primary">${total.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -530,7 +536,7 @@ export default function SuccessClient({
         <div className="pt-4 animate-slide-up delay-400">
           <Link
             href={`/t/${tableNumber}/menu`}
-            className="w-full inline-flex items-center justify-center bg-[#FF5500] hover:bg-[#FF6611] text-white font-black rounded-full py-4 px-6 shadow-lg shadow-[#FF5500]/15 hover:shadow-[#FF5500]/25 hover:scale-[1.01] active:scale-[0.99] transition-all gap-2 text-xs uppercase tracking-widest font-sans cursor-pointer select-none"
+            className="w-full inline-flex items-center justify-center bg-primary hover:bg-primary/95 text-white font-black rounded-full py-4 px-6 shadow-lg shadow-primary/15 hover:shadow-primary/25 hover:scale-[1.01] active:scale-[0.99] transition-all gap-2 text-xs uppercase tracking-widest font-sans cursor-pointer select-none"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
