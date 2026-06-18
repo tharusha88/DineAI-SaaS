@@ -35,12 +35,11 @@ export default async function SuccessPage({ params }: PageProps) {
     redirect(`/t/${table_number}`);
   }
 
-  // 3. Fetch all ordered, served, or cancelled cart items for this session
+  // 3. Fetch all cart items for this session
   const { data: cartItems, error: cartError } = await supabaseAdmin
     .from('cart_items')
     .select('*')
-    .eq('session_id', activeSession.id)
-    .in('status', ['ordered', 'served', 'cancelled']);
+    .eq('session_id', activeSession.id);
 
   if (cartError) {
     console.error('Error fetching success page cart items:', cartError);

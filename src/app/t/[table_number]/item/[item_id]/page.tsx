@@ -36,19 +36,70 @@ export default async function ItemDetailPage({ params }: PageProps) {
     redirect(`/t/${table_number}`);
   }
 
+  // 3. Fetch the item from database strictly
+  const { data: dbItem, error: dbError } = await supabaseAdmin
+    .from('menu_items')
+    .select('*')
+    .eq('id', item_id)
+    .maybeSingle();
+
+  if (dbError || !dbItem) {
+    redirect(`/t/${table_number}/menu`);
+  }
+
+  // 4. Fetch online chefs to assign the item dynamically
+  const { data: chefs } = await supabaseAdmin
+    .from('kitchen_staff')
+    .select('name, culinary_tags, current_queue_weight')
+    .eq('is_online', true);
+
+  let assignedChefName = dbItem.chef || 'Taylor Lois';
+  let assignedChefEmail = dbItem.chef_email || 'taylorlois@gmail.com';
+  let assignedChefAvatar = dbItem.chef_avatar || 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor';
+
+  if (chefs && chefs.length > 0) {
+    const normalizedCategory = dbItem.category.toLowerCase();
+    
+    let matchingChefs = chefs.filter(chef => {
+      if (!chef.culinary_tags) return false;
+      return chef.culinary_tags.some((tag: string) => {
+        const t = tag.toLowerCase();
+        return t.includes(normalizedCategory) || 
+               normalizedCategory.includes(t) ||
+               (normalizedCategory === 'starters' && t === 'appetizer') ||
+               (normalizedCategory === 'mains' && t === 'main course') ||
+               (normalizedCategory === 'desserts' && t === 'dessert');
+      });
+    });
+
+    if (matchingChefs.length === 0) {
+      matchingChefs = chefs;
+    }
+
+    matchingChefs.sort((a, b) => (a.current_queue_weight || 0) - (b.current_queue_weight || 0));
+    const selectedChef = matchingChefs[0];
+
+    assignedChefName = selectedChef.name;
+    assignedChefEmail = `${selectedChef.name.toLowerCase().replace(/\s+/g, '')}@dineai.com`;
+    assignedChefAvatar = `https://api.dicebear.com/7.x/adventurer/svg?seed=${selectedChef.name.replace(/\s+/g, '')}`;
+  }
+
   const item = {
-    id: item_id,
-    name: 'Masterful Sushi',
-    price: 80,
-    rating: 4.5,
-    description: 'Salmon sushi rolls combine buttery salmon with seasoned rice and crisp nori. A perfect blend of fresh flavors and textures in every bite. A must-try treat for food lovers.',
-    kcal: '580 Kcal',
-    time: '25 min',
-    location: 'Boston',
-    chef: 'Taylor Lois',
-    chefEmail: 'taylorlois@gmail.com',
-    chefAvatar: 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor',
-    imageUrl: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=800&q=80',
+    id: dbItem.id,
+    name: dbItem.name,
+    price: Number(dbItem.price),
+    category: dbItem.category,
+    description: dbItem.description,
+    imageUrl: dbItem.image_url,
+    popular: dbItem.popular,
+    kcal: dbItem.kcal,
+    time: dbItem.time,
+    location: dbItem.location,
+    chef: assignedChefName,
+    chefEmail: assignedChefEmail,
+    chefAvatar: assignedChefAvatar,
+    rating: dbItem.rating !== undefined && dbItem.rating !== null ? Number(dbItem.rating) : 4.5,
+    reviewsCount: dbItem.reviews_count !== undefined ? dbItem.reviews_count : null,
   };
 
   return (

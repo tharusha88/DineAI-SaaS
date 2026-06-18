@@ -56,3 +56,22 @@ export async function callWaiterAction(session_id: string, table_number: string)
     return { success: false, error: 'An unexpected server error occurred.' };
   }
 }
+
+export async function resolveWaiterCallAction(callId: string) {
+  try {
+    const { error } = await supabaseAdmin
+      .from('waiter_calls')
+      .update({ status: 'resolved' })
+      .eq('id', callId);
+
+    if (error) {
+      console.error('Error resolving waiter call:', error);
+      return { success: false, error: 'Failed to resolve waiter call.' };
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.error('Unhandled error in resolveWaiterCallAction:', err);
+    return { success: false, error: 'An unexpected server error occurred.' };
+  }
+}
