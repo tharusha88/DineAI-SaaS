@@ -193,7 +193,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
 
   const handleQuantityChange = (cartItemId: string, currentQty: number, delta: number) => {
     const nextQty = currentQty + delta;
-    
+
     // Optimistic UI Update: change state locally first
     setCartItems((prev) => {
       if (nextQty <= 0) {
@@ -215,18 +215,18 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
 
   // Display unpaid, non-cancelled items in cart listing
   const activeCartItems = useMemo(() => {
-    return cartItems.filter((item) => 
-      item.status === 'added' || 
+    return cartItems.filter((item) =>
+      item.status === 'added' ||
       (['ordered', 'served'].includes(item.status) && !item.is_paid)
     );
   }, [cartItems]);
 
   const totalPaid = useMemo(() => {
     const sessionTotalPaid = payments.reduce((sum, p) => sum + Number(p.amount), 0);
-    
+
     // Find already paid items in ['ordered', 'served'] status
     const paidItems = cartItems.filter((item) => ['ordered', 'served'].includes(item.status) && item.is_paid);
-    
+
     let paidItemsSubtotal = 0;
     paidItems.forEach((item) => {
       const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
@@ -279,15 +279,15 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
 
   const myItemsTotal = useMemo(() => {
     if (!currentGuestId) return 0;
-    
+
     // Filter unpaid items for the current guest
     const myUnpaidItems = itemsWithPricing.filter(
       (item) => item.guest_id === currentGuestId
     );
-    
+
     const guestUnpaidSubtotal = myUnpaidItems.reduce((sum, item) => sum + item.totalItemPrice, 0);
     if (guestUnpaidSubtotal === 0) return 0;
-    
+
     // Delivery fee share split equally
     const myDeliveryFeeShare = 2.00 / guestCount;
     return guestUnpaidSubtotal + myDeliveryFeeShare;
@@ -332,26 +332,26 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
 
   return (
     <div className={`flex-grow flex flex-col justify-between transition-opacity duration-300 ${isPending ? 'opacity-70' : 'opacity-100'}`}>
-      
+
       {/* Partially paid status banner */}
       {totalPaid > 0 && (
         <div className="p-3 bg-[#FF5500]/10 border border-[#FF5500]/20 text-[#FF5500] text-[11px] rounded-2xl text-center font-bold animate-pulse mb-4 font-sans">
           Partially Paid: ${totalPaid.toFixed(2)} of ${total.toFixed(2)} has been paid by your table. Please checkout to settle the remaining balance.
         </div>
       )}
-      
+
       {/* 1. Items List */}
       <div className="flex-grow">
         {itemsWithPricing.map((item, idx) => {
           // Dynamic rating calculation matching the mockup
           const charSum = item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
           const rating = ((charSum % 5) * 0.1 + 4.5).toFixed(1);
-          
-          const delayClass = 
-            idx % 3 === 0 ? 'delay-100' : 
-            idx % 3 === 1 ? 'delay-200' : 
-            'delay-300';
-            
+
+          const delayClass =
+            idx % 3 === 0 ? 'delay-100' :
+              idx % 3 === 1 ? 'delay-200' :
+                'delay-300';
+
           return (
             <div
               key={item.id}
@@ -387,7 +387,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
                   <span className="font-sans font-black text-white text-base">
                     ${item.price.toFixed(2)}
                   </span>
-                  
+
                   {item.status === 'added' ? (
                     /* Quantity controls pill shape */
                     <div className="flex items-center gap-2.5 bg-white/10 border border-white/5 rounded-full px-2 py-0.5 shadow-sm">
@@ -458,11 +458,11 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
 
       {/* 4. Checkout Action Bar */}
       <div className="pt-6">
-        <CheckoutButton 
-          session_id={sessionId} 
-          total={total} 
-          totalPaid={totalPaid} 
-          myItemsTotal={myItemsTotal} 
+        <CheckoutButton
+          session_id={sessionId}
+          total={total}
+          totalPaid={totalPaid}
+          myItemsTotal={myItemsTotal}
           hasAddedItems={hasAddedItems}
         />
       </div>
