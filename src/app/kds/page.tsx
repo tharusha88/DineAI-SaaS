@@ -1,5 +1,5 @@
 import { createServerClient } from '@/utils/supabase/server';
-import { StartCookingButton, CompleteBatchButton, ElapsedTime, KDSRefresher, ChefWorkloadDisplay } from './KDSClientComponents';
+import { StartCookingButton, CompleteBatchButton, ElapsedTime, KDSRefresher, KDSNotificationCenter, ChefWorkloadDisplay } from './KDSClientComponents';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,6 +57,7 @@ export default async function KDSPage() {
             {/* Scrollable Content Wrapper */}
             <div className="relative z-10 flex flex-col w-full h-full p-6 lg:p-8 overflow-y-auto">
                 <KDSRefresher />
+                <KDSNotificationCenter />
 
                 {/* Header Section */}
                 <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/40 pb-6 mb-8">

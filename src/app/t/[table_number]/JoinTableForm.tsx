@@ -207,7 +207,7 @@ export default function JoinTableForm({
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
             placeholder="Guest Nickname"
-            className="w-full px-5 py-4 bg-[#0D0E10] border border-neutral-800 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:border-[#FF5500]/60 focus:ring-1 focus:ring-[#FF5500]/25 transition-all text-sm disabled:opacity-60 font-sans shadow-inner"
+            className="w-full px-5 py-4 bg-[#0D0E10] border border-neutral-800 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/25 transition-all text-sm disabled:opacity-60 font-sans shadow-inner"
             maxLength={20}
           />
         </div>
@@ -250,7 +250,7 @@ export default function JoinTableForm({
               transition: isDragging ? 'none' : 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
             disabled={isLoading}
-            className="w-11 h-11 rounded-full bg-[#FF5500] hover:bg-[#FF6611] flex items-center justify-center text-white shadow-lg active:scale-95 transition-colors cursor-grab active:cursor-grabbing z-10"
+            className="w-11 h-11 rounded-full bg-primary hover:bg-primary/90 flex items-center justify-center text-white shadow-lg active:scale-95 transition-colors cursor-grab active:cursor-grabbing z-10"
           >
             {isLoading ? (
               <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />

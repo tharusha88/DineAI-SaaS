@@ -1,6 +1,7 @@
 import React from 'react';
 import { supabase } from '@/utils/supabase/client';
 import JoinTableForm from './JoinTableForm';
+import GuestBranding from '@/components/GuestBranding';
 
 interface PageProps {
   params: Promise<{
@@ -79,16 +80,12 @@ export default async function TablePage({ params }: PageProps) {
         {/* Dark vignettes to ensure readability of text and inputs */}
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-black/80" />
         
-        {/* Ambient Orange Glow overlay centered to make it glow beautifully */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-gradient-to-r from-orange-500/10 to-[#FF5500]/15 blur-[120px]" />
+        {/* Ambient Glow overlay centered using the theme's primary color */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 rounded-full bg-gradient-to-r from-primary/10 to-primary/15 blur-[120px]" />
       </div>
 
-      {/* Branding Logo - Text-based premium display styling with Slide-in Down animation */}
-      <div className="flex justify-center w-full animate-slide-down relative z-10 shrink-0">
-        <h1 className="text-4xl font-syne font-extrabold tracking-tight text-white select-none">
-          Dine<span className="text-neutral-200">AI</span>
-        </h1>
-      </div>
+      {/* Branding Logo - Dynamically loaded client component */}
+      <GuestBranding />
 
       {/* Form Container */}
       <div className="w-full max-w-sm relative z-10 flex-grow flex flex-col justify-end pb-4">

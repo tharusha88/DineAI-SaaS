@@ -12,6 +12,8 @@ export interface MenuItem {
   chef?: string;
   chefEmail?: string;
   chefAvatar?: string;
+  rating?: number | null;
+  reviewsCount?: number | null;
 }
 
 export const DUMMY_MENU: MenuItem[] = [
