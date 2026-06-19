@@ -4,7 +4,7 @@ import React, { useState, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/utils/supabase/client';
 import { startCookingBatch, completeCookingBatch } from '@/app/actions/kitchenActions';
-import { supabase } from '@/utils/supabase/client';
+
 import { resolveWaiterCallAction } from '@/app/actions/waiterActions';
 
 export function ElapsedTime({ createdAt }: { createdAt: string }) {
