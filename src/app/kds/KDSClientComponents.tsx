@@ -142,6 +142,12 @@ export function KDSRefresher() {
     }
   };
 
+  const pendingCountRef = React.useRef<number | null>(null);
+
+  useEffect(() => {
+    pendingCountRef.current = pendingCount;
+  }, [pendingCount]);
+
   // Fetch the latest pending count directly from Supabase to compare
   const checkPendingCount = async (shouldPlaySound = false) => {
     const { count } = await supabase
@@ -151,17 +157,24 @@ export function KDSRefresher() {
 
     const newCount = count || 0;
 
-    if (shouldPlaySound && pendingCount !== null && newCount > pendingCount) {
+    if (shouldPlaySound && pendingCountRef.current !== null && newCount > pendingCountRef.current) {
       playSound();
     }
 
     setPendingCount(newCount);
   };
 
-  // Initial count load
+  // Initial count load and polling fallback
   useEffect(() => {
     checkPendingCount(false);
-  }, []);
+
+    const interval = setInterval(async () => {
+      await checkPendingCount(true);
+      router.refresh();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [router]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -184,7 +197,7 @@ export function KDSRefresher() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [router, pendingCount]);
+  }, [router]);
 
   return null;
 }
@@ -224,24 +237,42 @@ export function KDSNotificationCenter() {
       console.warn('Audio Context sound play blocked by browser autoplay policy:', err);
     }
   };
+  // Fetch calls helper
+  const fetchCalls = async (playSoundOnNew = false) => {
+    const { data, error } = await supabase
+      .from('waiter_calls')
+      .select('*')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false });
 
-  // 1. Initial load of active pending waiter calls
-  useEffect(() => {
-    const fetchCalls = async () => {
-      const { data, error } = await supabase
-        .from('waiter_calls')
-        .select('*')
-        .eq('status', 'pending')
-        .order('created_at', { ascending: false });
-
-      if (!error && data) {
+    if (!error && data) {
+      if (playSoundOnNew) {
+        setActiveCalls((prevCalls) => {
+          const hasNewCall = data.some((newCall: any) => 
+            !prevCalls.some((oldCall: any) => oldCall.id === newCall.id)
+          );
+          if (hasNewCall) {
+            playNotificationSound();
+          }
+          return data;
+        });
+      } else {
         setActiveCalls(data);
       }
-    };
+    }
+  };
 
-    fetchCalls();
+  // 1. Initial load and polling of active pending waiter calls
+  useEffect(() => {
+    fetchCalls(false);
+
+    // Set up polling interval as a robust fallback for realtime replication
+    const interval = setInterval(() => {
+      fetchCalls(true);
+    }, 5000);
+
+    return () => clearInterval(interval);
   }, []);
-
   // 2. Realtime listener
   useEffect(() => {
     const channel = supabase

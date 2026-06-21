@@ -1,21 +1,35 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, ViewTransition } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ShoppingCart,
+  Flame,
+  Utensils,
+  Soup,
+  GlassWater,
+  IceCreamCone,
+  Star,
+  ChevronRight,
+  UtensilsCrossed,
+} from 'lucide-react';
 import AddToCartButton from '@/components/AddToCartButton';
 import { MenuItem } from './menuData';
 import { supabase } from '@/utils/supabase/client';
 import CallWaiterButton from '@/components/CallWaiterButton';
 
+// ─── Image with graceful fallback ──────────────────────────────────────────
 function MenuImage({ src, alt }: { src: string; alt: string }) {
   const [hasError, setHasError] = useState(false);
   if (hasError || !src) {
     return (
-      <div className="w-full h-full flex flex-col items-center justify-center bg-accent/5 text-primary/30 p-2 text-center">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75H18a3.75 3.75 0 0 0 0-7.5h-.008a3.75 3.75 0 0 0-7.333-1.15A3.75 3.75 0 0 0 4.61 12.02a3.75 3.75 0 0 0-2.36 3.73Z" />
-        </svg>
-        <span className="text-[7px] font-sans font-black uppercase tracking-widest mt-1 text-text/30 truncate max-w-full">{alt}</span>
+      <div className="w-full h-full flex flex-col items-center justify-center gap-2"
+        style={{ background: 'rgba(255,255,255,0.03)' }}>
+        <UtensilsCrossed className="w-7 h-7 opacity-20 text-white" />
+        <span className="text-[9px] font-sans font-semibold uppercase tracking-widest text-white/20 truncate max-w-[80%] text-center">
+          {alt}
+        </span>
       </div>
     );
   }
@@ -25,152 +39,270 @@ function MenuImage({ src, alt }: { src: string; alt: string }) {
       src={src}
       alt={alt}
       onError={() => setHasError(true)}
-      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
     />
   );
 }
 
-const CATEGORIES = ['Popular', 'Mains', 'Starters', 'Beverages', 'Desserts'];
+// ─── Category definitions ───────────────────────────────────────────────────
+const CATEGORIES = ['Popular', 'Mains', 'Starters', 'Beverages', 'Desserts'] as const;
 
+const CATEGORY_ICONS: Record<string, React.ReactNode> = {
+  Popular:   <Flame size={13} />,
+  Mains:     <Utensils size={13} />,
+  Starters:  <Soup size={13} />,
+  Beverages: <GlassWater size={13} />,
+  Desserts:  <IceCreamCone size={13} />,
+};
+
+// ─── Props ──────────────────────────────────────────────────────────────────
 interface MenuClientProps {
   tableNumber: string;
   sessionId: string;
   menuItems: MenuItem[];
 }
 
+// ─── Component ──────────────────────────────────────────────────────────────
 export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuClientProps) {
+  const router = useRouter();
   const [selectedCategory, setSelectedCategory] = useState('Popular');
   const [cartItems, setCartItems] = useState<any[]>([]);
 
-  // 1. Fetch current cart items for the session on mount
+  const runShatterAnimation = (imgEl: HTMLImageElement, rect: DOMRect, onComplete: () => void) => {
+    imgEl.style.opacity = '0';
+    imgEl.style.transition = 'none';
+
+    const canvas = document.createElement('canvas');
+    canvas.style.position = 'fixed';
+    canvas.style.top = '0';
+    canvas.style.left = '0';
+    canvas.style.width = '100vw';
+    canvas.style.height = '100vh';
+    canvas.style.zIndex = '99999';
+    canvas.style.pointerEvents = 'none';
+    document.body.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      document.body.removeChild(canvas);
+      imgEl.style.opacity = '1';
+      onComplete();
+      return;
+    }
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const ROWS = 6;
+    const COLS = 6;
+    const pieces: Array<{
+      sx: number; sy: number; sw: number; sh: number;
+      x: number; y: number; w: number; h: number;
+      vx: number; vy: number;
+      angle: number; va: number;
+      opacity: number;
+    }> = [];
+
+    const sw = imgEl.naturalWidth / COLS;
+    const sh = imgEl.naturalHeight / ROWS;
+    const dw = rect.width / COLS;
+    const dh = rect.height / ROWS;
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+        const pX = rect.left + c * dw + dw / 2;
+        const pY = rect.top + r * dh + dh / 2;
+        const angle = Math.atan2(pY - centerY, pX - centerX);
+        const speed = Math.random() * 4 + 2;
+
+        pieces.push({
+          sx: c * sw,
+          sy: r * sh,
+          sw: sw,
+          sh: sh,
+          x: rect.left + c * dw,
+          y: rect.top + r * dh,
+          w: dw,
+          h: dh,
+          vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 2,
+          vy: Math.sin(angle) * speed - Math.random() * 5 - 2,
+          angle: 0,
+          va: (Math.random() - 0.5) * 0.15,
+          opacity: 1,
+        });
+      }
+    }
+
+    let startTime: number | null = null;
+    const duration = 650;
+    const gravity = 0.45;
+
+    const animate = (timestamp: number) => {
+      if (!startTime) startTime = timestamp;
+      const elapsed = timestamp - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      pieces.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += gravity;
+        p.angle += p.va;
+        p.opacity = 1 - progress;
+
+        ctx.save();
+        ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
+        ctx.rotate(p.angle);
+        ctx.globalAlpha = p.opacity;
+        ctx.drawImage(imgEl, p.sx, p.sy, p.sw, p.sh, -p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      });
+
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        document.body.removeChild(canvas);
+        onComplete();
+        setTimeout(() => {
+          if (imgEl) imgEl.style.opacity = '1';
+        }, 1200);
+      }
+    };
+
+    requestAnimationFrame(animate);
+  };
+
+  const handleCardClick = (href: string, event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    const cardEl = event.currentTarget;
+    const imgEl = cardEl.querySelector('img');
+    if (!imgEl) {
+      router.push(href);
+      return;
+    }
+
+    const rect = imgEl.getBoundingClientRect();
+    runShatterAnimation(imgEl, rect, () => {
+      router.push(href);
+    });
+  };
+
+  // Apply premium dark theme
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', 'obsidian');
+
+    // Proactively restore all image opacities on mount/BFcache reload
+    const images = document.querySelectorAll('img');
+    images.forEach((img) => {
+      (img as HTMLImageElement).style.opacity = '1';
+    });
+
+    return () => { document.documentElement.removeAttribute('data-theme'); };
+  }, []);
+
+  // Fetch cart on mount
   useEffect(() => {
     async function fetchCart() {
       const { data, error } = await supabase
         .from('cart_items')
         .select('*')
         .eq('session_id', sessionId);
-
-      if (!error && data) {
-        setCartItems(data);
-      }
+      if (!error && data) setCartItems(data);
     }
     fetchCart();
   }, [sessionId]);
 
-  // 2. Subscribe to Supabase Realtime changes on cart_items for this session
+  // Realtime cart sync
   useEffect(() => {
     const channel = supabase
       .channel(`menu_cart_items_${sessionId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'cart_items',
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const { eventType, new: newRecord, old: oldRecord } = payload;
-          
-          if (eventType === 'INSERT') {
-            setCartItems((prev) => {
-              if (prev.some((item) => item.id === newRecord.id)) return prev;
-              return [...prev, newRecord];
-            });
-          } else if (eventType === 'UPDATE') {
-            setCartItems((prev) =>
-              prev.map((item) => (item.id === newRecord.id ? newRecord : item))
-            );
-          } else if (eventType === 'DELETE') {
-            setCartItems((prev) => prev.filter((item) => item.id !== oldRecord.id));
-          }
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'cart_items',
+        filter: `session_id=eq.${sessionId}`,
+      }, (payload) => {
+        const { eventType, new: newRecord, old: oldRecord } = payload;
+        if (eventType === 'INSERT') {
+          setCartItems((prev) => prev.some((i) => i.id === newRecord.id) ? prev : [...prev, newRecord]);
+        } else if (eventType === 'UPDATE') {
+          setCartItems((prev) => prev.map((i) => (i.id === newRecord.id ? newRecord : i)));
+        } else if (eventType === 'DELETE') {
+          setCartItems((prev) => prev.filter((i) => i.id !== oldRecord.id));
         }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+      }).subscribe();
+    return () => { supabase.removeChannel(channel); };
   }, [sessionId]);
 
-
-
-  // Calculate total unpaid items in cart (added + unpaid ordered/served)
+  // Cart count (unpaid)
   const cartItemCount = useMemo(() => {
     return cartItems.reduce((count, item) => {
       const isUnpaid = !item.is_paid;
-      const isAdded = item.status === 'added';
-      const isOrderedOrServed = ['ordered', 'served'].includes(item.status);
-      if (isAdded || (isOrderedOrServed && isUnpaid)) {
+      if (item.status === 'added' || (['ordered', 'served'].includes(item.status) && isUnpaid)) {
         return count + item.quantity;
       }
       return count;
     }, 0);
   }, [cartItems]);
 
-  // Dynamically apply obsidian theme to root element on mount
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', 'obsidian');
-    return () => {
-      document.documentElement.removeAttribute('data-theme');
-    };
-  }, []);
-
   // Filter items by category
   const filteredItems = useMemo(() => {
-    return menuItems.filter((item) => {
-      if (selectedCategory === 'Popular') {
-        return item.popular;
-      }
-      return item.category === selectedCategory;
-    });
+    return menuItems.filter((item) =>
+      selectedCategory === 'Popular' ? item.popular : item.category === selectedCategory
+    );
   }, [selectedCategory, menuItems]);
 
   return (
-    <div className="h-full bg-background text-text flex flex-col antialiased overflow-hidden relative">
+    <div
+      className="h-full flex flex-col antialiased overflow-hidden relative"
+      style={{ background: '#0B0D12' }}
+    >
+      {/* ── Ambient glow blobs ─────────────────────────────────── */}
+      <div
+        className="absolute top-0 right-0 w-80 h-80 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(255,90,38,0.07) 0%, transparent 70%)' }}
+      />
+      <div
+        className="absolute bottom-40 left-0 w-72 h-72 rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(255,90,38,0.05) 0%, transparent 70%)' }}
+      />
 
-
-      {/* Zen Background Accent Glows (constrained to fixed px sizes) */}
-      <div className="absolute top-0 right-0 w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
-
-      {/* 1. Header Section */}
-      <header className="w-full bg-transparent px-4 pt-10 pb-4 transition-all shrink-0">
+      {/* ── HEADER ──────────────────────────────────────────────── */}
+      <header className="w-full px-5 pt-11 pb-3 shrink-0">
         <div className="max-w-md mx-auto flex items-center justify-between">
-          <div className="space-y-1">
-            <span className="text-[10px] font-sans font-black uppercase tracking-widest text-primary">
+          <div className="space-y-0.5">
+            {/* Overline label */}
+            <p className="text-[9px] font-sans font-semibold uppercase tracking-[0.22em]"
+              style={{ color: 'rgba(255,90,38,0.75)' }}>
               Table {tableNumber}
-            </span>
-            <h1 className="text-2xl font-syne font-extrabold text-white tracking-tight leading-none">
-              Explore Our Menu
+            </p>
+            {/* Elegant mixed-weight headline */}
+            <h1 className="text-[22px] leading-tight tracking-tight text-white/90 font-sans font-semibold">
+              Explore Our{' '}
+              <span style={{ color: '#FF5A26' }}>Menu</span>
             </h1>
           </div>
-          
-          <div className="flex items-center gap-2">
-            {/* Call Waiter Button */}
+
+          <div className="flex items-center gap-2.5">
             <CallWaiterButton sessionId={sessionId} tableNumber={tableNumber} size="md" />
 
-            {/* Cart Icon Link */}
+            {/* Cart icon — glass pill */}
             <Link
               href={`/t/${tableNumber}/cart`}
-              className="w-11 h-11 rounded-full bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer shadow-md select-none relative"
+              className="relative w-10 h-10 rounded-2xl flex items-center justify-center text-white/80 hover:text-white transition-all cursor-pointer select-none"
+              style={{
+                background: 'rgba(255,255,255,0.07)',
+                backdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255,255,255,0.10)',
+              }}
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={2.2}
-                stroke="currentColor"
-                className="w-5.5 h-5.5"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z"
-                />
-              </svg>
+              <ShoppingCart className="w-[18px] h-[18px]" strokeWidth={2} />
               {cartItemCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-primary text-white text-[9.5px] font-black w-5 h-5 rounded-full flex items-center justify-center border-2 border-[#061E29] animate-scale-up">
+                <span
+                  className="absolute -top-1.5 -right-1.5 text-white text-[8px] font-bold w-[18px] h-[18px] rounded-full flex items-center justify-center border border-[#0B0D12] animate-scale-up"
+                  style={{ background: '#FF5A26' }}
+                >
                   {cartItemCount}
                 </span>
               )}
@@ -179,201 +311,182 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
         </div>
       </header>
 
-      {/* 2. Horizontally Scrollable Category Pill Bar */}
-      <nav className="w-full bg-transparent py-3 scrollbar-none overflow-x-auto shrink-0">
-        <div className="max-w-md mx-auto px-4 flex gap-2">
-          {CATEGORIES.map((cat, idx) => {
-            const isActive = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2.5 rounded-xl text-[10.5px] font-sans font-bold uppercase tracking-wider whitespace-nowrap transition-all duration-300 cursor-pointer ${
-                  isActive
-                    ? 'bg-[#1C1D21] text-white shadow-[0_0_15px_rgba(255,255,255,0.22)] border border-white/35 scale-[1.02]'
-                    : 'bg-[#121316] text-neutral-400 border border-neutral-800/80 hover:text-white hover:border-neutral-700'
-                } animate-slide-in-left`}
-                style={{ animationDelay: `${idx * 70}ms` }}
-              >
-                <span className="flex items-center gap-1.5">
-                  {cat === 'Mains' && (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={isActive ? '#FFFFFF' : 'hsl(var(--primary))'}
-                      strokeWidth={1.5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="w-4 h-4 shrink-0"
-                    >
-                      <path d="m16 2-2.3 2.3c-.8.8-1.1 2-1 3.2L13 11l-8 8v3h3l8-8 3.5.3c1.2.1 2.4-.2 3.2-1L22 10z" />
-                      <path d="m15 15 3.5 3.5" />
-                      <path d="m9 8 .5-.5C10 7 10 6 9.5 5.5l-.2-.3C8.8 4.7 8 4.7 7.5 5.2L6 6.7C5 7.7 5 9.3 6 10.3L9 13" />
-                      <path d="M16 8v5M20 8v5" />
-                    </svg>
-                  )}
-                  {cat === 'Beverages' && (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={isActive ? '#FFFFFF' : 'hsl(var(--primary))'}
-                      strokeWidth={1.5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="w-4 h-4 shrink-0"
-                    >
-                      <path d="m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8" />
-                      <path d="M5 8h14" />
-                      <path d="M18 8a2 2 0 0 0 1-1.73l.44-5.34a.85.85 0 0 0-.84-.93H16" />
-                      <path d="M12 11h.01" />
-                      <path d="M9 14h.01" />
-                      <path d="M12 17h.01" />
-                      <path d="M15 14h.01" />
-                    </svg>
-                  )}
-                  {cat === 'Desserts' && (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={isActive ? '#FFFFFF' : 'hsl(var(--primary))'}
-                      strokeWidth={1.5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="w-4 h-4 shrink-0"
-                    >
-                      <circle cx="12" cy="5" r="1" />
-                      <path d="M12 6.01v.01" />
-                      <path d="M12 9a4 4 0 0 1-3.3 3.8L6 14.5a.7.7 0 0 0-.5.6v.9a.7.7 0 0 0 .5.7h12a.7.7 0 0 0 .5-.7v-.9a.7.7 0 0 0-.5-.6l-2.7-1.7A4 4 0 0 1 12 9z" />
-                      <path d="M18.5 17.5 22 21h-2a2 2 0 0 0-2 2v0H6v0a2 2 0 0 0-2-2H2l3.5-3.5" />
-                    </svg>
-                  )}
-                  {cat === 'Popular' && (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={isActive ? '#FFFFFF' : 'hsl(var(--primary))'}
-                      strokeWidth={1.5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="w-4 h-4 shrink-0"
-                    >
-                      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-                    </svg>
-                  )}
-                  {cat === 'Popular' ? 'Popular' : cat}
-                </span>
-              </button>
-            );
-          })}
+      {/* ── CATEGORY PILL TABS ─────────────────────────────────── */}
+      <nav className="w-full shrink-0 px-4 pb-3 pt-1">
+        <div className="max-w-md mx-auto">
+          <div className="flex gap-2 overflow-x-auto scrollbar-none py-1 px-0.5">
+            {CATEGORIES.map((cat, idx) => {
+              const isActive = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[11px] font-sans font-semibold whitespace-nowrap transition-all duration-300 cursor-pointer shrink-0 animate-slide-in-left`}
+                  style={{
+                    animationDelay: `${idx * 50}ms`,
+                    background: isActive
+                      ? 'rgba(255,90,38,0.12)'
+                      : 'rgba(255,255,255,0.04)',
+                    border: isActive
+                      ? '1px solid rgba(255,90,38,0.25)'
+                      : '1px solid rgba(255,255,255,0.07)',
+                    color: isActive ? '#FF5A26' : 'rgba(255,255,255,0.40)',
+                    boxShadow: isActive ? '0 0 12px rgba(255,90,38,0.15)' : 'none',
+                  }}
+                >
+                  <span style={{ color: isActive ? '#FF5A26' : 'rgba(255,255,255,0.28)' }}>
+                    {CATEGORY_ICONS[cat]}
+                  </span>
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </nav>
 
-      {/* 3. Vertical Menu List */}
-      <main className="flex-grow overflow-y-auto scrollbar-none max-w-md mx-auto w-full px-4 pt-6 pb-28">
-        {/* Category Header */}
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-syne font-bold text-white tracking-tight">
-            {selectedCategory === 'Popular' ? 'Popular Items' : `${selectedCategory} Category`}
-          </h2>
-          <span className="text-xs text-primary font-sans font-bold hover:underline cursor-pointer">
-            See all
+      {/* ── MENU GRID ───────────────────────────────────────────── */}
+      <main className="flex-grow overflow-y-auto scrollbar-none max-w-md mx-auto w-full px-4 pt-2 pb-36">
+
+        {/* Section header */}
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h2 className="text-[15px] font-sans font-semibold text-white/90 leading-tight tracking-tight">
+              {selectedCategory === 'Popular' ? 'Popular Picks' : selectedCategory}
+            </h2>
+            <p className="text-[10px] text-white/35 font-sans mt-0.5">
+              {filteredItems.length} {filteredItems.length === 1 ? 'dish' : 'dishes'} available
+            </p>
+          </div>
+          <span
+            className="text-[10px] font-sans font-medium tracking-wide cursor-pointer transition-colors flex items-center gap-0.5"
+            style={{ color: 'rgba(255,90,38,0.80)' }}
+          >
+            See all <ChevronRight size={11} />
           </span>
         </div>
 
-        <div className="space-y-6">
+        {/* Cards */}
+        <div className="space-y-4">
           {filteredItems.length > 0 ? (
             filteredItems.map((item, index) => {
               const animClass = index % 2 === 0 ? 'animate-slide-in-left' : 'animate-slide-in-right';
-              
-              // Calculate dynamic rating and review counts for visual excellence, or use DB values
+
               const rating = item.rating !== undefined && item.rating !== null
                 ? Number(item.rating).toFixed(1)
-                : (((item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) % 5) * 0.1) + 4.5).toFixed(1);
-              
+                : (((item.name.split('').reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0) % 5) * 0.1) + 4.5).toFixed(1);
+
               const reviews = item.reviewsCount !== undefined && item.reviewsCount !== null
                 ? item.reviewsCount
-                : Math.floor((item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0) * 7) % 400 + 80);
+                : Math.floor((item.name.split('').reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0) * 7) % 400 + 80);
 
               return (
-                <div
+                <Link
                   key={item.id}
-                  className={`relative w-full aspect-[4/3.1] rounded-[28px] overflow-hidden bg-[#0C0C0E] border border-neutral-800/60 shadow-lg block hover:scale-[1.01] transition-all cursor-pointer group ${animClass}`}
-                  style={{ animationDelay: `${index * 120}ms` }}
+                  href={`/t/${tableNumber}/menu/${item.id}`}
+                  onClick={(e) => handleCardClick(`/t/${tableNumber}/menu/${item.id}`, e)}
+                  className={`relative w-full rounded-3xl overflow-hidden cursor-pointer group block transition-all duration-300 active:scale-[0.98] ${animClass}`}
+                  style={{
+                    aspectRatio: '4 / 3.2',
+                    animationDelay: `${index * 90}ms`,
+                    background: '#15171E',
+                    border: '1px solid rgba(255,255,255,0.07)',
+                    boxShadow: '0 8px 40px rgba(0,0,0,0.45), 0 2px 8px rgba(0,0,0,0.3)',
+                  }}
                 >
-                  <Link
-                    href={`/t/${tableNumber}/menu/${item.id}`}
-                    className="absolute inset-0 z-0 block"
-                  >
+                  {/* Full-bleed food image */}
+                  <div className="absolute inset-0 block z-0">
                     <MenuImage src={item.imageUrl} alt={item.name} />
-                  </Link>
+                  </div>
 
-                  {/* Top Overlay Gradient */}
-                  <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-transparent pointer-events-none z-10" />
+                  {/* Subtle drop-shadow glow behind image */}
+                  <div
+                    className="absolute inset-0 z-[1] pointer-events-none"
+                    style={{
+                      background: 'radial-gradient(ellipse at center 60%, rgba(255,90,38,0.06) 0%, transparent 70%)',
+                    }}
+                  />
 
-                  {/* Top-Left Pricing and Rating */}
-                  <div className="absolute top-4 left-5 z-25 flex flex-col space-y-0.5 pointer-events-none">
-                    <span className="text-2xl font-sans font-black text-white leading-none">
+                  {/* Full gradient vignette */}
+                  <div
+                    className="absolute inset-0 z-10 pointer-events-none"
+                    style={{
+                      background: 'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 35%, rgba(0,0,0,0) 50%, rgba(11,13,18,0.20) 80%, rgba(11,13,18,0.95) 100%)',
+                    }}
+                  />
+
+                  {/* Top-left: price + rating */}
+                  <div className="absolute top-3.5 left-3.5 z-20 pointer-events-none">
+                    <p
+                      className="text-white font-sans font-semibold text-lg leading-none tracking-tight"
+                      style={{ textShadow: '0 1px 8px rgba(0,0,0,0.7)' }}
+                    >
                       ${item.price.toFixed(2)}
-                    </span>
-                    <div className="flex items-center gap-1 text-[10.5px] text-neutral-300 font-sans font-bold">
-                      <span className="text-amber-400">★</span>
-                      <span>{rating}/5</span>
-                      <span className="text-neutral-400 font-medium">({reviews}+ Reviews)</span>
+                    </p>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <Star size={9} className="fill-amber-400 text-amber-400" />
+                      <span className="text-white/70 text-[10px] font-sans">
+                        {rating} · {reviews}+ reviews
+                      </span>
                     </div>
                   </div>
 
-                  {/* Bottom Frosted Glass Pill Overlay */}
-                  <div className="absolute bottom-4 left-4 right-4 bg-black/45 backdrop-blur-md border border-white/10 rounded-[22px] p-4 flex items-center justify-between gap-4 z-20">
-                    <Link
-                      href={`/t/${tableNumber}/menu/${item.id}`}
-                      className="flex-grow flex flex-col justify-center min-w-0"
-                    >
-                      <h3 className="font-sans font-bold text-white text-[15px] leading-snug truncate">
+                  {/* Popular badge */}
+                  {item.popular && (
+                    <div className="absolute top-3.5 right-3.5 z-20 pointer-events-none">
+                      <span
+                        className="text-[8px] font-sans font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full flex items-center gap-1"
+                        style={{
+                          background: 'rgba(255,90,38,0.18)',
+                          backdropFilter: 'blur(8px)',
+                          border: '1px solid rgba(255,90,38,0.30)',
+                          color: '#FF7A50',
+                        }}
+                      >
+                        <Flame size={8} /> Popular
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Bottom frosted tray */}
+                  <div
+                    className="absolute bottom-0 left-0 right-0 z-20 p-3.5 flex items-end justify-between gap-3"
+                    style={{
+                      background: 'linear-gradient(0deg, rgba(11,13,18,0.92) 0%, rgba(11,13,18,0.55) 60%, transparent 100%)',
+                    }}
+                  >
+                    <div className="flex-grow min-w-0">
+                      <h3 className="font-sans font-semibold text-white/95 text-[15px] leading-snug truncate tracking-tight">
                         {item.name}
                       </h3>
-                      <p className="text-[11.5px] text-neutral-300 line-clamp-1 leading-normal font-sans font-medium mt-0.5">
+                      <p className="text-[11px] text-white/45 font-sans leading-snug mt-0.5 line-clamp-1">
                         {item.description}
                       </p>
-                    </Link>
+                    </div>
 
-                    {/* Circular arrow icon */}
-                    <Link
-                      href={`/t/${tableNumber}/menu/${item.id}`}
-                      className="w-10 h-10 rounded-full bg-white flex items-center justify-center text-primary shadow-md group-hover:bg-primary group-hover:text-white transition-colors shrink-0 cursor-pointer"
+                    {/* Arrow CTA */}
+                    <div
+                      className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 group-hover:scale-110 group-hover:shadow-[0_0_12px_rgba(255,90,38,0.40)]"
+                      style={{
+                        background: '#FF5A26',
+                        border: '1px solid rgba(255,255,255,0.15)',
+                      }}
                     >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        strokeWidth={3}
-                        stroke="currentColor"
-                        className="w-4 h-4"
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" />
-                      </svg>
-                    </Link>
+                      <ChevronRight size={14} className="text-white" strokeWidth={2.5} />
+                    </div>
                   </div>
-                </div>
+                </Link>
               );
             })
           ) : (
-            <div className="text-center py-16 bg-[#121316] border border-neutral-800 rounded-2xl p-6 animate-scale-up">
-              <span className="text-3xl">🍽️</span>
-              <h3 className="font-syne font-bold text-white mt-3 text-lg">No items available</h3>
-              <p className="text-xs text-neutral-400 mt-1 max-w-[220px] mx-auto font-sans leading-relaxed">
-                There are no items currently in this category.
+            <div
+              className="text-center py-16 rounded-3xl animate-scale-up"
+              style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}
+            >
+              <span className="text-4xl opacity-30">🍽</span>
+              <h3 className="font-sans font-semibold text-white/50 mt-3 text-base">Nothing here yet</h3>
+              <p className="text-xs text-white/25 mt-1 max-w-[200px] mx-auto font-sans leading-relaxed">
+                No dishes in this category currently.
               </p>
             </div>
           )}

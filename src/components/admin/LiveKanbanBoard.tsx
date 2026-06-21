@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { ChefHat, Play, CheckCircle2, Clock, Utensils, Loader2 } from 'lucide-react';
+import { ChefHat, CheckCircle2, Clock, ArrowRight, Loader2 } from 'lucide-react';
 import { supabase } from '@/utils/supabase/client';
 
 export interface LiveOrder {
@@ -16,10 +16,9 @@ export default function LiveKanbanBoard() {
   const [orders, setOrders] = useState<LiveOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Fetch Live Orders from Supabase
-  const fetchLiveOrders = async () => {
+  const fetchLiveOrders = async (isInitial = false) => {
     try {
-      setLoading(true);
+      if (isInitial) setLoading(true);
       const { data, error } = await supabase
         .from('cooking_batches')
         .select(`
@@ -44,346 +43,212 @@ export default function LiveKanbanBoard() {
         .in('status', ['pending', 'cooking', 'ready'])
         .order('created_at', { ascending: true });
 
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
 
       if (data) {
         const mapped: LiveOrder[] = data.map((batch: any) => {
-          // Extract table number from the first linked cart item
           const tableNumRaw = batch.cart_items?.[0]?.sessions?.tables?.table_number || 'T01';
           const displayTable = tableNumRaw.startsWith('Table') ? tableNumRaw : `Table ${tableNumRaw}`;
-
-          // Map database status ('cooking' in DB maps to 'preparing' in KOT UI)
           let uiStatus: LiveOrder['status'] = 'pending';
           if (batch.status === 'cooking') uiStatus = 'preparing';
           else if (batch.status === 'ready') uiStatus = 'ready';
-
-          const items = [{
-            name: batch.menu_items?.name || 'Unknown Item',
-            qty: batch.total_quantity,
-          }];
-
+          const items = [{ name: batch.menu_items?.name || 'Unknown Item', qty: batch.total_quantity }];
           const elapsedMs = Date.now() - new Date(batch.created_at).getTime();
           const minutesElapsed = Math.max(1, Math.floor(elapsedMs / 60000));
-
-          return {
-            id: batch.id,
-            tableNumber: displayTable,
-            items,
-            status: uiStatus,
-            minutesElapsed,
-          };
+          return { id: batch.id, tableNumber: displayTable, items, status: uiStatus, minutesElapsed };
         });
         setOrders(mapped);
       }
     } catch (err) {
       console.error('Error fetching live orders:', err);
     } finally {
-      setLoading(false);
+      if (isInitial) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLiveOrders();
-
-    // Set up polling interval to check for new orders every 5 seconds
-    const interval = setInterval(() => {
-      fetchLiveOrders();
-    }, 5000);
-
+    fetchLiveOrders(true);
+    const interval = setInterval(() => fetchLiveOrders(false), 5000);
     return () => clearInterval(interval);
   }, []);
 
-  // Transition helper to advance order status
   const advanceOrderStatus = async (id: string, currentStatus: LiveOrder['status']) => {
     let nextStatus: LiveOrder['status'] = currentStatus;
     if (currentStatus === 'pending') nextStatus = 'preparing';
     else if (currentStatus === 'preparing') nextStatus = 'ready';
 
-    // Optimistic Update
-    setOrders((prev) =>
-      prev.map((order) => (order.id === id ? { ...order, status: nextStatus } : order))
-    );
+    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: nextStatus } : o)));
 
     try {
       const dbStatus = nextStatus === 'preparing' ? 'cooking' : 'ready';
-      const { error } = await supabase
-        .from('cooking_batches')
-        .update({ status: dbStatus })
-        .eq('id', id);
-
-      if (error) {
-        throw error;
-      }
-
+      const { error } = await supabase.from('cooking_batches').update({ status: dbStatus }).eq('id', id);
+      if (error) throw error;
       if (nextStatus === 'ready') {
-        // Update all linked cart items status to 'served'
-        const { error: cartError } = await supabase
-          .from('cart_items')
-          .update({ status: 'served' })
-          .eq('batch_id', id);
-        
-        if (cartError) {
-          console.error('Error updating cart items to served status:', cartError);
-        }
+        await supabase.from('cart_items').update({ status: 'served' }).eq('batch_id', id);
       }
     } catch (err: any) {
       console.error('Error updating status:', err);
-      // Revert Optimistic Update
-      setOrders((prev) =>
-        prev.map((order) => (order.id === id ? { ...order, status: currentStatus } : order))
-      );
-      alert('Failed to update status: ' + (err.message || err));
+      setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: currentStatus } : o)));
     }
   };
 
-  // Complete/Serve order and remove from live board
   const handleServeOrder = async (id: string) => {
-    // Optimistic Update
     const originalOrders = [...orders];
-    setOrders((prev) => prev.filter((order) => order.id !== id));
-
+    setOrders((prev) => prev.filter((o) => o.id !== id));
     try {
-      const { error } = await supabase
-        .from('cooking_batches')
-        .delete()
-        .eq('id', id);
-
-      if (error) {
-        throw error;
-      }
+      const { error } = await supabase.from('cooking_batches').delete().eq('id', id);
+      if (error) throw error;
     } catch (err: any) {
       console.error('Error serving order:', err);
       setOrders(originalOrders);
-      alert('Failed to serve order: ' + (err.message || err));
     }
   };
 
-  // Filter orders by column
   const pendingOrders = orders.filter((o) => o.status === 'pending');
   const preparingOrders = orders.filter((o) => o.status === 'preparing');
   const readyOrders = orders.filter((o) => o.status === 'ready');
 
   if (loading && orders.length === 0) {
     return (
-      <div className="h-96 flex flex-col items-center justify-center gap-2.5 text-gray-450 dark:text-neutral-500 select-none">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        <span className="text-xs font-bold uppercase tracking-widest font-syne">Loading Live KOTs...</span>
+      <div className="h-80 flex flex-col items-center justify-center gap-2 text-gray-400 dark:text-neutral-600 select-none">
+        <Loader2 className="w-6 h-6 animate-spin" />
+        <span className="text-[11px] font-bold uppercase tracking-widest">Loading Live KOTs...</span>
       </div>
     );
   }
 
+  type ColDef = {
+    title: string;
+    count: number;
+    orders: LiveOrder[];
+    dotColor: string;
+    countStyle: string;
+    emptyLabel: string;
+    emptySubLabel: string;
+    actionLabel: string;
+    actionStyle: string;
+    onAction: (id: string, status: LiveOrder['status']) => void;
+  };
+
+  const columns: ColDef[] = [
+    {
+      title: 'Pending',
+      count: pendingOrders.length,
+      orders: pendingOrders,
+      dotColor: 'bg-amber-400',
+      countStyle: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/30',
+      emptyLabel: 'Queue Clear',
+      emptySubLabel: 'No pending orders.',
+      actionLabel: 'Start Preparing',
+      actionStyle: 'border border-gray-200 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800/60',
+      onAction: (id) => advanceOrderStatus(id, 'pending'),
+    },
+    {
+      title: 'In Kitchen',
+      count: preparingOrders.length,
+      orders: preparingOrders,
+      dotColor: 'bg-blue-400',
+      countStyle: 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/20 border border-blue-200/60 dark:border-blue-900/30',
+      emptyLabel: 'Station Idle',
+      emptySubLabel: 'Nothing is cooking.',
+      actionLabel: 'Mark Ready',
+      actionStyle: 'border border-gray-200 dark:border-neutral-700 text-gray-700 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800/60',
+      onAction: (id) => advanceOrderStatus(id, 'preparing'),
+    },
+    {
+      title: 'Ready to Serve',
+      count: readyOrders.length,
+      orders: readyOrders,
+      dotColor: 'bg-emerald-400',
+      countStyle: 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/30',
+      emptyLabel: 'No Ready Orders',
+      emptySubLabel: 'Nothing waiting to be served.',
+      actionLabel: 'Serve Table',
+      actionStyle: 'bg-gray-950 dark:bg-white text-white dark:text-gray-950 hover:bg-gray-800 dark:hover:bg-gray-100',
+      onAction: (id) => handleServeOrder(id),
+    },
+  ];
+
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      
-      {/* Column 1: Pending Orders */}
-      <div className="flex flex-col h-full bg-gray-50/50 dark:bg-neutral-900/10 border border-gray-200 dark:border-gray-800/80 rounded-2xl p-4 min-h-[500px]">
-        <div className="flex items-center justify-between pb-3.5 border-b border-gray-250/60 dark:border-gray-800/60 select-none">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
-            <h4 className="font-syne font-black text-sm text-gray-900 dark:text-white uppercase tracking-wider">
-              Pending Tickets
-            </h4>
-          </div>
-          <span className="text-[10px] font-sans font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/20 dark:text-amber-400 px-2 py-0.5 rounded-full">
-            {pendingOrders.length} KOTs
-          </span>
-        </div>
-
-        <div className="flex-1 overflow-y-auto pt-4 space-y-4 scrollbar-none">
-          {pendingOrders.length > 0 ? (
-            pendingOrders.map((order) => (
-              <div 
-                key={order.id}
-                className="bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800/80 rounded-xl p-4 shadow-sm hover:shadow transition-all relative flex flex-col gap-3.5"
-              >
-                {/* Header */}
-                <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-850 pb-2 select-none">
-                  <div className="space-y-0.5">
-                    <span className="text-[9px] font-sans font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-widest block truncate max-w-[120px]" title={order.id}>
-                      Ticket ID: {order.id.slice(0, 8)}...
-                    </span>
-                    <h5 className="font-syne font-black text-xs text-gray-900 dark:text-white uppercase">
-                      {order.tableNumber}
-                    </h5>
-                  </div>
-                  <div className="flex items-center gap-1 text-[10px] text-gray-400 font-sans font-bold">
-                    <Clock className="w-3.5 h-3.5 text-amber-500" />
-                    <span>{order.minutesElapsed}m ago</span>
-                  </div>
-                </div>
-
-                {/* Items */}
-                <ul className="space-y-2">
-                  {order.items.map((item, i) => (
-                    <li key={i} className="flex justify-between items-center text-xs font-medium">
-                      <span className="text-gray-500 dark:text-neutral-400 font-sans">{item.name}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-900 text-gray-800 dark:text-neutral-300 font-bold font-sans">
-                        x{item.qty}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Button */}
-                <button
-                  onClick={() => advanceOrderStatus(order.id, 'pending')}
-                  className="w-full h-9 mt-1 bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white text-[10px] font-sans font-black uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-amber-500/10 transition-all select-none"
-                >
-                  <Play className="w-3.5 h-3.5 fill-white" />
-                  <span>Start Preparing</span>
-                </button>
-              </div>
-            ))
-          ) : (
-            <div className="h-full flex flex-col items-center justify-center text-center text-gray-400 select-none py-12">
-              <ChefHat className="w-7 h-7 stroke-[1.5] text-gray-300 mb-2" />
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">All clear</p>
-              <p className="text-[9px] text-gray-455 dark:text-neutral-500 font-sans mt-0.5">No pending orders.</p>
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      {columns.map((col) => (
+        <div key={col.title} className="flex flex-col bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl overflow-hidden min-h-[480px]">
+          
+          {/* Column Header */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-neutral-800/60 select-none">
+            <div className="flex items-center gap-2.5">
+              <span className={`w-2 h-2 rounded-full ${col.dotColor} ${col.count > 0 ? 'animate-pulse' : 'opacity-40'}`} />
+              <h4 className="font-sans font-black text-[12px] text-gray-800 dark:text-neutral-200 uppercase tracking-[0.08em]">
+                {col.title}
+              </h4>
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* Column 2: Preparing Orders */}
-      <div className="flex flex-col h-full bg-gray-50/50 dark:bg-neutral-900/10 border border-gray-200 dark:border-gray-800/80 rounded-2xl p-4 min-h-[500px]">
-        <div className="flex items-center justify-between pb-3.5 border-b border-gray-250/60 dark:border-gray-800/60 select-none">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-pulse" />
-            <h4 className="font-syne font-black text-sm text-gray-900 dark:text-white uppercase tracking-wider">
-              Cooking
-            </h4>
+            <span className={`text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider select-none ${col.countStyle}`}>
+              {col.count} KOTs
+            </span>
           </div>
-          <span className="text-[10px] font-sans font-bold bg-blue-100 text-blue-800 dark:bg-blue-950/20 dark:text-blue-400 px-2 py-0.5 rounded-full">
-            {preparingOrders.length} Preparing
-          </span>
-        </div>
 
-        <div className="flex-1 overflow-y-auto pt-4 space-y-4 scrollbar-none">
-          {preparingOrders.length > 0 ? (
-            preparingOrders.map((order) => (
-              <div 
-                key={order.id}
-                className="bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800/80 rounded-xl p-4 shadow-sm hover:shadow transition-all relative flex flex-col gap-3.5"
-              >
-                {/* Header */}
-                <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-850 pb-2 select-none">
-                  <div className="space-y-0.5">
-                    <span className="text-[9px] font-sans font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-widest block truncate max-w-[120px]" title={order.id}>
-                      Ticket ID: {order.id.slice(0, 8)}...
-                    </span>
-                    <h5 className="font-syne font-black text-xs text-gray-900 dark:text-white uppercase">
-                      {order.tableNumber}
-                    </h5>
-                  </div>
-                  <div className="flex items-center gap-1 text-[10px] text-gray-400 font-sans font-bold">
-                    <Clock className="w-3.5 h-3.5 text-blue-550" />
-                    <span>{order.minutesElapsed}m cooking</span>
-                  </div>
-                </div>
-
-                {/* Items */}
-                <ul className="space-y-2">
-                  {order.items.map((item, i) => (
-                    <li key={i} className="flex justify-between items-center text-xs font-medium">
-                      <span className="text-gray-500 dark:text-neutral-400 font-sans">{item.name}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-900 text-gray-800 dark:text-neutral-300 font-bold font-sans">
-                        x{item.qty}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Button */}
-                <button
-                  onClick={() => advanceOrderStatus(order.id, 'preparing')}
-                  className="w-full h-9 mt-1 bg-blue-500 hover:bg-blue-600 active:scale-[0.98] text-white text-[10px] font-sans font-black uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-blue-500/10 transition-all select-none"
+          {/* Cards */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-none">
+            {col.orders.length > 0 ? (
+              col.orders.map((order) => (
+                <div
+                  key={order.id}
+                  className="bg-gray-50/60 dark:bg-neutral-900/40 border border-gray-200/60 dark:border-neutral-800/60 rounded-xl p-4 flex flex-col gap-3"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Mark Ready</span>
-                </button>
-              </div>
-            ))
-          ) : (
-            <div className="h-full flex flex-col items-center justify-center text-center text-gray-400 select-none py-12">
-              <ChefHat className="w-7 h-7 stroke-[1.5] text-gray-300 mb-2" />
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Station Idle</p>
-              <p className="text-[9px] text-gray-455 dark:text-neutral-500 font-sans mt-0.5">Nothing is cooking.</p>
-            </div>
-          )}
-        </div>
-      </div>
+                  {/* Card Header */}
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <span className="text-[9px] font-mono font-bold text-gray-400 dark:text-neutral-600 block">
+                        #{order.id.slice(0, 8).toUpperCase()}
+                      </span>
+                      <span className="text-[13px] font-black text-gray-900 dark:text-white block mt-0.5">
+                        {order.tableNumber}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 text-[10px] text-gray-400 dark:text-neutral-600">
+                      <Clock className="w-3 h-3" />
+                      <span>{order.minutesElapsed}m</span>
+                    </div>
+                  </div>
 
-      {/* Column 3: Ready Orders */}
-      <div className="flex flex-col h-full bg-gray-50/50 dark:bg-neutral-900/10 border border-gray-200 dark:border-gray-800/80 rounded-2xl p-4 min-h-[500px]">
-        <div className="flex items-center justify-between pb-3.5 border-b border-gray-250/60 dark:border-gray-800/60 select-none">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <h4 className="font-syne font-black text-sm text-gray-900 dark:text-white uppercase tracking-wider">
-              Ready to Serve
-            </h4>
+                  {/* Items */}
+                  <div className="space-y-1.5 border-t border-gray-100 dark:border-neutral-800/60 pt-2.5">
+                    {order.items.map((item, i) => (
+                      <div key={i} className="flex items-center justify-between">
+                        <span className="text-[11px] text-gray-600 dark:text-neutral-400 font-sans">{item.name}</span>
+                        <span className="text-[10px] font-mono font-bold text-gray-500 dark:text-neutral-500 bg-gray-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded">
+                          ×{item.qty}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Action Button */}
+                  <button
+                    onClick={() => col.onAction(order.id, order.status)}
+                    className={`w-full h-8 rounded-lg text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all select-none ${col.actionStyle}`}
+                  >
+                    {col.title === 'Ready to Serve' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    )}
+                    <span>{col.actionLabel}</span>
+                  </button>
+                </div>
+              ))
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center text-center py-16 select-none">
+                <div className="w-10 h-10 rounded-xl bg-gray-50 dark:bg-neutral-800/60 border border-gray-100 dark:border-neutral-800 flex items-center justify-center mb-3">
+                  <ChefHat className="w-4.5 h-4.5 text-gray-300 dark:text-neutral-700 stroke-[1.5]" />
+                </div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-neutral-600">{col.emptyLabel}</p>
+                <p className="text-[9px] text-gray-300 dark:text-neutral-700 mt-0.5 font-sans">{col.emptySubLabel}</p>
+              </div>
+            )}
           </div>
-          <span className="text-[10px] font-sans font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/20 dark:text-emerald-400 px-2 py-0.5 rounded-full">
-            {readyOrders.length} Ready
-          </span>
         </div>
-
-        <div className="flex-1 overflow-y-auto pt-4 space-y-4 scrollbar-none">
-          {readyOrders.length > 0 ? (
-            readyOrders.map((order) => (
-              <div 
-                key={order.id}
-                className="bg-white dark:bg-[#0a0a0a] border border-emerald-250 dark:border-emerald-900/30 rounded-xl p-4 shadow-sm hover:shadow transition-all relative flex flex-col gap-3.5"
-              >
-                {/* Header */}
-                <div className="flex items-center justify-between border-b border-emerald-100 dark:border-emerald-950/10 pb-2 select-none">
-                  <div className="space-y-0.5">
-                    <span className="text-[9px] font-sans font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-widest block truncate max-w-[120px]" title={order.id}>
-                      Ticket ID: {order.id.slice(0, 8)}...
-                    </span>
-                    <h5 className="font-syne font-black text-xs text-gray-900 dark:text-white uppercase">
-                      {order.tableNumber}
-                    </h5>
-                  </div>
-                  <div className="flex items-center gap-1 text-[10px] text-emerald-650 dark:text-emerald-450 font-sans font-bold">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-555" />
-                    <span>Ready</span>
-                  </div>
-                </div>
-
-                {/* Items */}
-                <ul className="space-y-2">
-                  {order.items.map((item, i) => (
-                    <li key={i} className="flex justify-between items-center text-xs font-medium">
-                      <span className="text-gray-500 dark:text-neutral-400 font-sans">{item.name}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-900 text-gray-800 dark:text-neutral-300 font-bold font-sans">
-                        x{item.qty}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Button */}
-                <button
-                  onClick={() => handleServeOrder(order.id)}
-                  className="w-full h-9 mt-1 bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white text-[10px] font-sans font-black uppercase tracking-wider rounded-lg flex items-center justify-center gap-1.5 cursor-pointer shadow-sm shadow-emerald-500/10 transition-all select-none"
-                >
-                  <Utensils className="w-3.5 h-3.5" />
-                  <span>Serve Table</span>
-                </button>
-              </div>
-            ))
-          ) : (
-            <div className="h-full flex flex-col items-center justify-center text-center text-gray-400 select-none py-12">
-              <ChefHat className="w-7 h-7 stroke-[1.5] text-gray-300 mb-2" />
-              <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Empty Window</p>
-              <p className="text-[9px] text-gray-455 dark:text-neutral-500 font-sans mt-0.5">Nothing is ready yet.</p>
-            </div>
-          )}
-        </div>
-      </div>
-
+      ))}
     </div>
   );
 }

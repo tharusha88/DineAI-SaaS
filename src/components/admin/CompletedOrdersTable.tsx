@@ -141,33 +141,33 @@ export default function CompletedOrdersTable() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 font-sans">
       {/* Controls & Search bar */}
-      <div className="bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         
         {/* Search */}
-        <div className="relative flex-1 max-w-md w-full">
+        <div className="relative flex-1 max-w-sm w-full">
           <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-            <Search className="h-4 h-4 text-gray-400 dark:text-neutral-550" />
+            <Search className="h-3.5 w-3.5 text-gray-400 dark:text-neutral-600" />
           </span>
           <input
             type="text"
-            placeholder="Search completed orders by ID, table, or items..."
+            placeholder="Search by ID, table, or items..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 bg-gray-50 border border-gray-200 dark:bg-neutral-900/60 dark:border-gray-800 rounded-xl px-4 h-11 text-xs text-gray-900 dark:text-white placeholder-neutral-500 focus:outline-none focus:border-primary/50 transition-colors font-sans w-full"
+            className="pl-9 bg-gray-50 border border-gray-200/80 dark:bg-neutral-900 dark:border-neutral-800 rounded-xl px-4 h-9 text-[12px] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-neutral-600 focus:outline-none focus:border-gray-400 dark:focus:border-neutral-600 transition-colors w-full"
           />
         </div>
 
         {/* Date Filter & Export buttons */}
-        <div className="flex items-center gap-3 self-end sm:self-auto">
-          <button className="h-11 px-4 rounded-xl border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-neutral-900 text-xs font-bold text-gray-600 dark:text-neutral-400 flex items-center gap-2 cursor-pointer transition-colors">
-            <Calendar className="w-4 h-4 text-gray-400" />
+        <div className="flex items-center gap-2 self-end sm:self-auto">
+          <button className="h-9 px-3.5 rounded-xl border border-gray-200/80 dark:border-neutral-800 hover:bg-gray-50 dark:hover:bg-neutral-800/40 text-[11px] font-bold text-gray-500 dark:text-neutral-500 hover:text-gray-700 dark:hover:text-neutral-300 flex items-center gap-1.5 cursor-pointer transition-colors select-none">
+            <Calendar className="w-3.5 h-3.5" />
             <span>Today</span>
           </button>
           
-          <button className="h-11 px-4 rounded-xl bg-gray-900 dark:bg-neutral-800 dark:hover:bg-neutral-700 hover:bg-gray-800 text-white text-xs font-bold flex items-center gap-2 cursor-pointer transition-colors">
-            <FileDown className="w-4 h-4" />
+          <button className="h-9 px-3.5 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-colors select-none">
+            <FileDown className="w-3.5 h-3.5" />
             <span>Export CSV</span>
           </button>
         </div>
@@ -175,29 +175,17 @@ export default function CompletedOrdersTable() {
       </div>
 
       {/* Data Table */}
-      <div className="bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden shadow-sm">
+      <div className="bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-gray-50/70 dark:bg-neutral-900/40 border-b border-gray-200 dark:border-gray-800">
-                <th className="px-6 py-4.5 text-[10px] font-sans font-black text-gray-400 dark:text-neutral-500 uppercase tracking-wider">
-                  Order ID
-                </th>
-                <th className="px-6 py-4.5 text-[10px] font-sans font-black text-gray-400 dark:text-neutral-500 uppercase tracking-wider">
-                  Table
-                </th>
-                <th className="px-6 py-4.5 text-[10px] font-sans font-black text-gray-400 dark:text-neutral-500 uppercase tracking-wider">
-                  Items Summary
-                </th>
-                <th className="px-6 py-4.5 text-[10px] font-sans font-black text-gray-400 dark:text-neutral-500 uppercase tracking-wider text-right">
-                  Total (LKR)
-                </th>
-                <th className="px-6 py-4.5 text-[10px] font-sans font-black text-gray-400 dark:text-neutral-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-4.5 text-[10px] font-sans font-black text-gray-400 dark:text-neutral-500 uppercase tracking-wider">
-                  Completed At
-                </th>
+              <tr className="border-b border-gray-100 dark:border-neutral-800/60">
+                <th className="px-6 py-3 text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em]">Order ID</th>
+                <th className="px-6 py-3 text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em]">Table</th>
+                <th className="px-6 py-3 text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em]">Items</th>
+                <th className="px-6 py-3 text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em] text-right">Total</th>
+                <th className="px-6 py-3 text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em]">Status</th>
+                <th className="px-6 py-3 text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em]">Completed</th>
               </tr>
             </thead>
             

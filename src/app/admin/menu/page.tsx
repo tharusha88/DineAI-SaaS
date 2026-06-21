@@ -181,61 +181,61 @@ export default function MenuManagerPage() {
   const categories = ['All', 'Starters', 'Mains', 'Beverages', 'Desserts'];
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-6 pb-12 font-sans">
       
       {/* Top Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-200 dark:border-gray-800 pb-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-900 pb-5">
         <div className="space-y-0.5">
-          <h2 className="text-2xl font-syne font-extrabold text-gray-900 dark:text-white tracking-tight">
+          <h2 className="text-xl font-sans font-black text-gray-900 dark:text-white tracking-tight">
             Menu Management
           </h2>
-          <p className="text-xs text-gray-400 dark:text-neutral-500 font-sans">
+          <p className="text-[11px] text-gray-400 dark:text-neutral-500">
             Add, update, or toggle items in your digital menu cards across self-service client portals.
           </p>
         </div>
 
         <button
           onClick={handleAddItemClick}
-          className="h-11 px-5 rounded-xl bg-primary hover:bg-[#FF6611] text-white text-xs font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-md shadow-primary/20 cursor-pointer"
+          className="h-10 px-4 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[11px] font-bold transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-3.5 h-3.5" />
           <span>Add New Item</span>
         </button>
       </div>
 
       {/* Action / Filtering Bar */}
-      <div className="bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800 rounded-xl p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         
         {/* Search Input */}
-        <div className="relative flex-1 max-w-md w-full">
+        <div className="relative flex-1 max-w-sm w-full">
           <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-            <Search className="h-4 h-4 text-gray-400 dark:text-neutral-550" />
+            <Search className="h-3.5 w-3.5 text-gray-400 dark:text-neutral-600" />
           </span>
           <input
             type="text"
             placeholder="Search items by name or keywords..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 bg-gray-50 border border-gray-200 dark:bg-neutral-900/60 dark:border-gray-800 rounded-xl px-4 h-11 text-xs text-gray-900 dark:text-white placeholder-neutral-550 focus:outline-none focus:border-primary/50 transition-colors font-sans w-full"
+            className="pl-9 bg-gray-50 border border-gray-200/80 dark:bg-neutral-900 dark:border-neutral-800 rounded-xl px-4 h-9 text-[12px] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-neutral-600 focus:outline-none focus:border-gray-400 dark:focus:border-neutral-600 transition-colors w-full"
           />
         </div>
 
-        {/* Category Filter & Controls */}
+        {/* Category Filter */}
         <div className="flex items-center gap-3 w-full md:w-auto overflow-x-auto pb-1 md:pb-0 scrollbar-none">
-          <div className="flex items-center gap-1.5 shrink-0 text-gray-400 dark:text-neutral-500 font-sans text-xs font-bold mr-1 select-none">
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Category:</span>
+          <div className="flex items-center gap-1 shrink-0 text-gray-400 dark:text-neutral-600 text-[10px] font-bold mr-1 select-none">
+            <SlidersHorizontal className="w-3 h-3" />
+            <span>Category</span>
           </div>
 
-          <div className="flex bg-gray-50 dark:bg-neutral-900/40 p-0.5 rounded-lg border border-gray-150 dark:border-gray-800/80">
+          <div className="flex items-center gap-1 bg-gray-100/70 dark:bg-neutral-900/60 p-1 rounded-xl border border-gray-200/50 dark:border-neutral-800/50">
             {categories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3.5 h-8.5 rounded-md text-[10px] font-sans font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-3 h-7 rounded-lg text-[10px] font-bold transition-all duration-150 cursor-pointer whitespace-nowrap ${
                   selectedCategory === cat
-                    ? 'bg-white dark:bg-neutral-800 text-gray-950 dark:text-white shadow-sm border border-gray-200/20 dark:border-neutral-700/30'
-                    : 'text-gray-400 hover:text-gray-650 dark:hover:text-neutral-350'
+                    ? 'bg-white dark:bg-neutral-800 text-gray-900 dark:text-white shadow-sm border border-gray-200/60 dark:border-neutral-700/60'
+                    : 'text-gray-500 hover:text-gray-700 dark:text-neutral-500 dark:hover:text-neutral-300'
                 }`}
               >
                 {cat}
