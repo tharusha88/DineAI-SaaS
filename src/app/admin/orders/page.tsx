@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ClipboardList, Radio, History } from 'lucide-react';
+import { ClipboardList, Wifi, Clock } from 'lucide-react';
 import LiveKanbanBoard from '@/components/admin/LiveKanbanBoard';
 import CompletedOrdersTable from '@/components/admin/CompletedOrdersTable';
 
@@ -9,42 +9,44 @@ export default function OrderHubPage() {
   const [activeTab, setActiveTab] = useState<'live' | 'history'>('live');
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-6 pb-12 font-sans">
       {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-200 dark:border-gray-800 pb-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-900 pb-5">
         <div className="space-y-0.5">
-          <h2 className="text-2xl font-syne font-extrabold text-gray-900 dark:text-white tracking-tight">
+          <h2 className="text-xl font-sans font-black text-gray-900 dark:text-white tracking-tight">
             Order Hub
           </h2>
-          <p className="text-xs text-gray-400 dark:text-neutral-500 font-sans">
-            Monitor active guest orders, manage kitchen preparation queues, and review checkout histories.
+          <p className="text-[11px] text-gray-400 dark:text-neutral-500">
+            Monitor live kitchen tickets, manage preparation queues, and review checkout histories.
           </p>
         </div>
       </div>
 
-      {/* Tab Selector Navigation UI */}
-      <div className="flex bg-gray-100 dark:bg-neutral-900/50 p-1 rounded-2xl w-fit border border-gray-200/20 dark:border-neutral-800/40 select-none">
+      {/* Segmented Tab Selector */}
+      <div className="flex items-center gap-1 bg-gray-100/70 dark:bg-neutral-900/60 p-1 rounded-xl w-fit border border-gray-200/50 dark:border-neutral-800/50 select-none">
         <button
           onClick={() => setActiveTab('live')}
-          className={`h-11 px-5.5 rounded-xl text-xs font-sans font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
-            activeTab === 'live'
-              ? 'bg-primary text-white shadow-md shadow-primary/10'
-              : 'text-gray-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-white'
-          }`}
+          className={`h-8 px-4 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all duration-150
+            ${activeTab === 'live'
+              ? 'bg-white dark:bg-neutral-800 text-gray-900 dark:text-white shadow-sm border border-gray-200/60 dark:border-neutral-700/60'
+              : 'text-gray-500 hover:text-gray-700 dark:text-neutral-500 dark:hover:text-neutral-300'
+            }
+          `}
         >
-          <Radio className={`w-4 h-4 ${activeTab === 'live' ? 'animate-pulse' : ''}`} />
+          <Wifi className={`w-3 h-3 ${activeTab === 'live' ? 'text-primary' : 'text-gray-400 dark:text-neutral-600'}`} />
           <span>Live KOT</span>
         </button>
 
         <button
           onClick={() => setActiveTab('history')}
-          className={`h-11 px-5.5 rounded-xl text-xs font-sans font-black uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
-            activeTab === 'history'
-              ? 'bg-primary text-white shadow-md shadow-primary/10'
-              : 'text-gray-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-white'
-          }`}
+          className={`h-8 px-4 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all duration-150
+            ${activeTab === 'history'
+              ? 'bg-white dark:bg-neutral-800 text-gray-900 dark:text-white shadow-sm border border-gray-200/60 dark:border-neutral-700/60'
+              : 'text-gray-500 hover:text-gray-700 dark:text-neutral-500 dark:hover:text-neutral-300'
+            }
+          `}
         >
-          <History className="w-4 h-4" />
+          <Clock className={`w-3 h-3 ${activeTab === 'history' ? 'text-gray-600 dark:text-neutral-400' : 'text-gray-400 dark:text-neutral-600'}`} />
           <span>Order History</span>
         </button>
       </div>

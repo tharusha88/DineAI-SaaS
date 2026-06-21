@@ -1,27 +1,103 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { Save, Upload, Sparkles, Smartphone, Eye, ArrowRight, Check } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Save, Upload, Sparkles, Smartphone, Eye, ArrowRight, Check, CheckCircle2, AlertTriangle, X } from 'lucide-react';
 
 // Preset Brand Colors (Hex values)
 const BRAND_PRESETS = [
   { name: 'KFC Red', hex: '#D61A22' },
   { name: 'Starbucks Green', hex: '#00704A' },
-  { name: 'McDonald\'s Yellow', hex: '#FFC72C' },
+  { name: "McDonald's Yellow", hex: '#FFC72C' },
   { name: 'Royal Blue', hex: '#00539C' },
   { name: 'Default Orange', hex: '#B83A1B' },
   { name: 'Hot Pink', hex: '#E0115F' },
 ];
 
+// ── Toast Types ────────────────────────────────────────────────────────────────
+type ToastType = 'success' | 'error' | 'warning';
+
+interface Toast {
+  id: string;
+  type: ToastType;
+  title: string;
+  message: string;
+}
+
+// ── In-app Toast Component ─────────────────────────────────────────────────────
+function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
+  useEffect(() => {
+    const timer = setTimeout(() => onDismiss(toast.id), 4000);
+    return () => clearTimeout(timer);
+  }, [toast.id, onDismiss]);
+
+  const styles = {
+    success: {
+      icon: <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />,
+      border: 'border-emerald-200/60 dark:border-emerald-900/40',
+    },
+    error: {
+      icon: <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />,
+      border: 'border-rose-200/60 dark:border-rose-900/40',
+    },
+    warning: {
+      icon: <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />,
+      border: 'border-amber-200/60 dark:border-amber-900/40',
+    },
+  }[toast.type];
+
+  return (
+    <div
+      className={`flex items-start gap-3 bg-white dark:bg-neutral-900 border ${styles.border} rounded-2xl px-4 py-3.5 shadow-lg shadow-black/5 dark:shadow-black/20 min-w-[280px] max-w-[360px] animate-fade-in`}
+      style={{ animation: 'slideInRight 0.2s ease-out' }}
+    >
+      {styles.icon}
+      <div className="flex-1 min-w-0">
+        <p className="text-[12px] font-bold text-gray-900 dark:text-white leading-tight">{toast.title}</p>
+        <p className="text-[11px] text-gray-500 dark:text-neutral-500 mt-0.5 leading-snug">{toast.message}</p>
+      </div>
+      <button
+        onClick={() => onDismiss(toast.id)}
+        className="p-0.5 rounded-md hover:bg-gray-100 dark:hover:bg-neutral-800 text-gray-400 hover:text-gray-600 dark:hover:text-neutral-300 transition-colors cursor-pointer shrink-0"
+      >
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}
+
+// ── Toast Container ─────────────────────────────────────────────────────────────
+function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: string) => void }) {
+  if (toasts.length === 0) return null;
+  return (
+    <div className="fixed bottom-6 right-6 z-[9999] flex flex-col gap-2.5 items-end">
+      {toasts.map((t) => (
+        <ToastItem key={t.id} toast={t} onDismiss={onDismiss} />
+      ))}
+    </div>
+  );
+}
+
+// ── Main Page ───────────────────────────────────────────────────────────────────
 export default function BrandSettingsPage() {
   const [restaurantName, setRestaurantName] = useState('DineAI Bistro');
   const [selectedColor, setSelectedColor] = useState('#B83A1B');
   const [logo, setLogo] = useState<string | null>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
-  
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Helper: Hex color to CSS HSL values string (e.g. '12 74% 41%')
+  // ── Toast Helpers ──────────────────────────────────────────────────────────
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const showToast = useCallback((type: ToastType, title: string, message: string) => {
+    const id = Math.random().toString(36).slice(2);
+    setToasts((prev) => [...prev.slice(-2), { id, type, title, message }]);
+  }, []);
+
+  // ── CSS Variable Helper ─────────────────────────────────────────────────────
   const hexToHSL = (hex: string) => {
     let r = parseInt(hex.slice(1, 3), 16) / 255;
     let g = parseInt(hex.slice(3, 5), 16) / 255;
@@ -41,14 +117,10 @@ export default function BrandSettingsPage() {
       h /= 6;
     }
 
-    h = Math.round(h * 360);
-    s = Math.round(s * 100);
-    l = Math.round(l * 100);
-
-    return `${h} ${s}% ${l}%`;
+    return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
   };
 
-  // Load persisted settings on mount
+  // ── Load persisted settings on mount ───────────────────────────────────────
   useEffect(() => {
     const savedName = localStorage.getItem('dineai_brand_name');
     const savedColor = localStorage.getItem('dineai_brand_color');
@@ -60,9 +132,10 @@ export default function BrandSettingsPage() {
       document.documentElement.style.setProperty('--primary', hexToHSL(savedColor));
     }
     if (savedLogo) setLogo(savedLogo);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update primary color globally in real-time
+  // ── Real-time color preview ────────────────────────────────────────────────
   const handleColorChange = (colorHex: string) => {
     setSelectedColor(colorHex);
     try {
@@ -87,89 +160,105 @@ export default function BrandSettingsPage() {
     fileInputRef.current?.click();
   };
 
+  // ── Save handler ───────────────────────────────────────────────────────────
   const handleSave = () => {
-    localStorage.setItem('dineai_brand_name', restaurantName);
-    localStorage.setItem('dineai_brand_color', selectedColor);
-    if (logo) {
-      localStorage.setItem('dineai_brand_logo', logo);
-    } else {
-      localStorage.removeItem('dineai_brand_logo');
+    try {
+      localStorage.setItem('dineai_brand_name', restaurantName);
+      localStorage.setItem('dineai_brand_color', selectedColor);
+      if (logo) {
+        localStorage.setItem('dineai_brand_logo', logo);
+      } else {
+        localStorage.removeItem('dineai_brand_logo');
+      }
+      // Ensure CSS variable is also re-applied on save
+      document.documentElement.style.setProperty('--primary', hexToHSL(selectedColor));
+      showToast('success', 'Settings Saved', 'Brand name and theme color have been applied globally.');
+    } catch {
+      showToast('error', 'Save Failed', 'Could not persist brand settings. Please try again.');
     }
-    alert('Brand settings and global theme colors saved successfully!');
   };
 
-  const handleResetClick = () => {
-    setShowResetConfirm(true);
-  };
-
+  // ── Reset handler ──────────────────────────────────────────────────────────
   const handleConfirmReset = () => {
     localStorage.removeItem('dineai_brand_name');
     localStorage.removeItem('dineai_brand_color');
     localStorage.removeItem('dineai_brand_logo');
-    
+
     setRestaurantName('DineAI Bistro');
     setSelectedColor('#B83A1B');
     setLogo(null);
-    
+
     try {
       document.documentElement.style.setProperty('--primary', hexToHSL('#B83A1B'));
     } catch (err) {
       console.error('Failed to reset CSS variable:', err);
     }
-    
+
     setShowResetConfirm(false);
-    alert('Brand settings reset to defaults successfully!');
+    showToast('warning', 'Settings Reset', 'Brand settings restored to factory defaults.');
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      {/* Top Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-200 dark:border-gray-800 pb-5">
+    <div className="space-y-6 pb-12 font-sans">
+
+      {/* Slide-in animation keyframe */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes slideInRight {
+          from { opacity: 0; transform: translateX(16px); }
+          to   { opacity: 1; transform: translateX(0); }
+        }
+      `}} />
+
+      {/* ── Toast Notifications ─────────────────────────────────────────────── */}
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+
+      {/* ── Page Header ────────────────────────────────────────────────────── */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-900 pb-5">
         <div className="space-y-0.5">
-          <h2 className="text-2xl font-syne font-extrabold text-gray-900 dark:text-white tracking-tight">
-            Brand & Theme Settings
+          <h2 className="text-xl font-sans font-black text-gray-900 dark:text-white tracking-tight">
+            Brand &amp; Theme Settings
           </h2>
-          <p className="text-xs text-gray-400 dark:text-neutral-500 font-sans">
+          <p className="text-[11px] text-gray-400 dark:text-neutral-500">
             Customize the restaurant white-label brand name, upload logos, and dynamically update the system theme color.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
-            onClick={handleResetClick}
-            className="h-11 px-5 rounded-xl border border-gray-200 dark:border-neutral-800 hover:bg-gray-50 dark:hover:bg-neutral-900 text-xs font-extrabold uppercase tracking-wider text-gray-550 hover:text-gray-900 dark:hover:text-white transition-all cursor-pointer select-none"
+            onClick={() => setShowResetConfirm(true)}
+            className="h-9 px-4 rounded-xl border border-gray-200/80 dark:border-neutral-800 hover:bg-gray-50 dark:hover:bg-neutral-900 text-[11px] font-bold text-gray-500 hover:text-gray-800 dark:hover:text-white transition-all cursor-pointer select-none"
           >
             Reset Defaults
           </button>
-          
+
           <button
             onClick={handleSave}
-            className="h-11 px-5.5 rounded-xl bg-primary hover:bg-[#FF6611] text-white text-xs font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-md shadow-primary/20 cursor-pointer select-none"
+            className="h-9 px-4 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[11px] font-bold transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
           >
-            <Save className="w-4 h-4" />
+            <Save className="w-3.5 h-3.5" />
             <span>Save Changes</span>
           </button>
         </div>
       </div>
 
-      {/* Grid Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-        
+      {/* ── 2-Column Grid ──────────────────────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+
         {/* Controls Column */}
-        <div className="space-y-6">
-          <div className="bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-sm space-y-6">
-            <div className="flex items-center gap-2.5 pb-4 border-b border-gray-100 dark:border-neutral-850">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                <Sparkles className="w-4.5 h-4.5" />
+        <div className="space-y-5">
+          <div className="bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-6 space-y-6">
+            <div className="flex items-center gap-2.5 pb-4 border-b border-gray-100 dark:border-neutral-800/60">
+              <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
+                <Sparkles className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
               </div>
-              <h3 className="font-syne font-black text-sm text-gray-900 dark:text-white uppercase tracking-wider">
+              <h3 className="font-sans font-black text-[12px] text-gray-800 dark:text-neutral-200 uppercase tracking-[0.08em]">
                 Brand Identity
               </h3>
             </div>
 
             {/* Restaurant Name Input */}
-            <div className="space-y-2">
-              <label className="text-[10px] font-sans font-black text-gray-400 dark:text-neutral-500 uppercase tracking-widest block">
+            <div className="space-y-1.5">
+              <label className="text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em] block">
                 Restaurant Name
               </label>
               <input
@@ -177,17 +266,16 @@ export default function BrandSettingsPage() {
                 value={restaurantName}
                 onChange={(e) => setRestaurantName(e.target.value)}
                 placeholder="e.g. DineAI Bistro"
-                className="bg-gray-50 border border-gray-200 dark:bg-neutral-900/40 dark:border-neutral-800 rounded-xl px-4 h-11 text-xs text-gray-900 dark:text-white placeholder-neutral-500 focus:outline-none focus:border-primary/50 transition-colors font-sans w-full"
+                className="bg-gray-50 border border-gray-200/80 dark:bg-neutral-900 dark:border-neutral-800 rounded-xl px-4 h-10 text-[12px] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-neutral-600 focus:outline-none focus:border-gray-400 dark:focus:border-neutral-600 transition-colors w-full"
               />
             </div>
 
             {/* Brand Color Picker UI */}
             <div className="space-y-3">
-              <label className="text-[10px] font-sans font-black text-gray-400 dark:text-neutral-500 uppercase tracking-widest block">
-                Brand Colors Theme
+              <label className="text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em] block">
+                Brand Color Theme
               </label>
 
-              {/* Preset circles grid */}
               <div className="flex flex-wrap items-center gap-3">
                 {BRAND_PRESETS.map((color) => {
                   const isActive = selectedColor.toLowerCase() === color.hex.toLowerCase();
@@ -196,26 +284,26 @@ export default function BrandSettingsPage() {
                       key={color.name}
                       onClick={() => handleColorChange(color.hex)}
                       style={{ backgroundColor: color.hex }}
-                      className={`w-9 h-9 rounded-full cursor-pointer relative shadow-sm border hover:scale-105 transition-transform duration-200
-                        ${isActive 
-                          ? 'border-gray-900 dark:border-white ring-2 ring-primary/20 scale-105' 
+                      className={`w-9 h-9 rounded-full cursor-pointer relative shadow-sm border hover:scale-105 transition-all duration-200
+                        ${isActive
+                          ? 'border-gray-900 dark:border-white ring-2 ring-black/10 dark:ring-white/10 scale-105'
                           : 'border-transparent'
                         }`}
                       title={color.name}
                     >
                       {isActive && (
                         <span className="absolute inset-0 flex items-center justify-center">
-                          <Check className="w-4.5 h-4.5 text-white stroke-[3.5] drop-shadow-md" />
+                          <Check className="w-4 h-4 text-white stroke-[3]  drop-shadow-md" />
                         </span>
                       )}
                     </button>
                   );
                 })}
 
-                {/* Custom Color Input Wrapper */}
-                <div className="flex items-center gap-2 border border-gray-200 dark:border-neutral-800 pl-3 pr-2.5 h-10 rounded-xl bg-gray-50/50 dark:bg-neutral-900/40 shrink-0">
-                  <span className="text-[10px] font-sans font-bold text-gray-400 select-none">Custom:</span>
-                  <div className="relative w-6 h-6 rounded-md overflow-hidden border border-gray-250/50 dark:border-neutral-700">
+                {/* Custom Color Picker */}
+                <div className="flex items-center gap-2 border border-gray-200/80 dark:border-neutral-800 pl-3 pr-2.5 h-9 rounded-xl bg-gray-50/50 dark:bg-neutral-900/40 shrink-0">
+                  <span className="text-[9px] font-bold text-gray-400 dark:text-neutral-600 select-none uppercase tracking-wider">Custom</span>
+                  <div className="relative w-5 h-5 rounded-md overflow-hidden border border-gray-300/50 dark:border-neutral-700">
                     <input
                       type="color"
                       value={selectedColor}
@@ -224,21 +312,32 @@ export default function BrandSettingsPage() {
                     />
                   </div>
                 </div>
+
+                {/* Currently selected hex indicator */}
+                <div className="flex items-center gap-1.5">
+                  <div
+                    className="w-3.5 h-3.5 rounded-full border border-gray-200/50 dark:border-neutral-800 shrink-0"
+                    style={{ backgroundColor: selectedColor }}
+                  />
+                  <span className="text-[10px] font-mono font-bold text-gray-400 dark:text-neutral-600 uppercase select-none">
+                    {selectedColor}
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Logo Upload dropzone */}
             <div className="space-y-2">
-              <label className="text-[10px] font-sans font-black text-gray-400 dark:text-neutral-500 uppercase tracking-widest block">
+              <label className="text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em] block">
                 Brand Logo
               </label>
-              
-              <div 
+
+              <div
                 onClick={triggerLogoSelect}
-                className={`border-2 border-dashed rounded-2xl p-5 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all duration-200 min-h-[130px] relative overflow-hidden group
-                  ${logo 
-                    ? 'border-emerald-500/20 bg-emerald-500/[0.01]' 
-                    : 'border-gray-200 hover:border-primary/50 dark:border-neutral-800 dark:hover:border-primary/50 hover:bg-gray-50/50 dark:hover:bg-neutral-900/10'
+                className={`border-2 border-dashed rounded-2xl p-5 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all duration-200 min-h-[120px] relative overflow-hidden group
+                  ${logo
+                    ? 'border-emerald-400/30 bg-emerald-50/5 dark:bg-emerald-950/5'
+                    : 'border-gray-200/80 hover:border-gray-400/60 dark:border-neutral-800 dark:hover:border-neutral-600 hover:bg-gray-50/50 dark:hover:bg-neutral-900/30'
                   }`}
               >
                 <input
@@ -252,73 +351,68 @@ export default function BrandSettingsPage() {
                 {logo ? (
                   <>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={logo}
-                      alt="Logo Preview"
-                      className="h-14 object-contain opacity-95 group-hover:scale-102 transition-transform duration-300"
-                    />
+                    <img src={logo} alt="Logo Preview" className="h-12 object-contain opacity-90 group-hover:scale-105 transition-transform duration-300" />
                     <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <span className="bg-white text-gray-950 text-[10px] font-sans font-black uppercase tracking-wider px-3.5 py-1.5 rounded-full shadow-lg flex items-center gap-1.5">
-                        <Upload className="w-3.5 h-3.5" />
+                      <span className="bg-white text-gray-950 text-[10px] font-black uppercase tracking-wider px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5">
+                        <Upload className="w-3 h-3" />
                         Replace Logo
                       </span>
                     </div>
                   </>
                 ) : (
-                  <div className="text-center space-y-1 select-none">
-                    <div className="w-9 h-9 rounded-full bg-gray-50 dark:bg-neutral-900 flex items-center justify-center mx-auto border border-gray-100 dark:border-neutral-800">
+                  <div className="text-center space-y-1.5 select-none">
+                    <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center mx-auto border border-gray-200/60 dark:border-neutral-700/60">
                       <Upload className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
                     </div>
-                    <p className="text-xs font-semibold text-gray-700 dark:text-neutral-300">
+                    <p className="text-[11px] font-semibold text-gray-600 dark:text-neutral-400">
                       Click to upload restaurant logo
                     </p>
-                    <p className="text-[10px] text-gray-400 dark:text-neutral-500 font-sans">
+                    <p className="text-[10px] text-gray-400 dark:text-neutral-600">
                       Transparent PNG or SVG preferred
                     </p>
                   </div>
                 )}
               </div>
-              
+
               {logo && (
                 <button
                   onClick={() => setLogo(null)}
-                  className="text-[9px] font-sans font-bold text-red-500 hover:text-red-600 block pl-1 uppercase tracking-wider cursor-pointer"
+                  className="text-[9px] font-bold text-rose-500 hover:text-rose-600 dark:text-rose-400 dark:hover:text-rose-300 block pl-1 uppercase tracking-wider cursor-pointer transition-colors"
                 >
                   Remove Logo
                 </button>
               )}
             </div>
-
           </div>
         </div>
 
         {/* Live Preview Column */}
-        <div className="space-y-6">
-          <div className="bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800 rounded-2xl p-6 shadow-sm space-y-5">
-            <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-neutral-850 select-none">
+        <div className="space-y-5">
+          <div className="bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-6 space-y-5">
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-neutral-800/60 select-none">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                  <Eye className="w-4.5 h-4.5" />
+                <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
+                  <Eye className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
                 </div>
-                <h3 className="font-syne font-black text-sm text-gray-900 dark:text-white uppercase tracking-wider">
+                <h3 className="font-sans font-black text-[12px] text-gray-800 dark:text-neutral-200 uppercase tracking-[0.08em]">
                   Live App Preview
                 </h3>
               </div>
-              <div className="flex items-center gap-1 text-[10px] text-gray-400 font-sans font-bold">
-                <Smartphone className="w-3.5 h-3.5 text-primary" />
-                <span>Mobile Portal Layout</span>
+              <div className="flex items-center gap-1 text-[10px] text-gray-400 dark:text-neutral-600 font-semibold">
+                <Smartphone className="w-3 h-3" />
+                <span>Mobile Portal</span>
               </div>
             </div>
 
             {/* Mock Mobile Viewport */}
-            <div className="mx-auto max-w-[320px] w-full border border-gray-200 dark:border-neutral-800 rounded-[2.2rem] bg-zinc-50 dark:bg-[#060608] shadow-lg overflow-hidden flex flex-col min-h-[440px] font-sans select-none relative">
-              
-              {/* Mock Mobile Status Bar */}
-              <div className="h-6 bg-zinc-100 dark:bg-zinc-900/80 px-5 flex items-center justify-between text-[8px] font-bold text-gray-400">
+            <div className="mx-auto max-w-[300px] w-full border border-gray-200 dark:border-neutral-800 rounded-[2rem] bg-zinc-50 dark:bg-[#060608] shadow-lg overflow-hidden flex flex-col min-h-[420px] font-sans select-none relative">
+
+              {/* Status Bar */}
+              <div className="h-5 bg-zinc-100 dark:bg-zinc-900/80 px-5 flex items-center justify-between text-[7px] font-bold text-gray-400">
                 <span>9:41 AM</span>
-                <div className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-                  <span className="w-2.5 h-1.5 rounded-sm bg-gray-400" />
+                <div className="flex items-center gap-0.5">
+                  <span className="w-1 h-1 rounded-full bg-gray-400" />
+                  <span className="w-2 h-1 rounded-sm bg-gray-400" />
                 </div>
               </div>
 
@@ -327,88 +421,72 @@ export default function BrandSettingsPage() {
                 <div className="flex items-center gap-1.5">
                   {logo ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={logo} alt="Logo" className="h-4.5 object-contain" />
+                    <img src={logo} alt="Logo" className="h-4 object-contain" />
                   ) : (
-                    <div className="w-4 h-4 rounded bg-primary flex items-center justify-center text-[9px] font-black text-white">D</div>
+                    <div className="w-4 h-4 rounded bg-primary flex items-center justify-center text-[8px] font-black text-white">D</div>
                   )}
-                  <span className="text-[10px] font-syne font-black text-gray-900 dark:text-white tracking-tight truncate max-w-[120px]">
+                  <span className="text-[10px] font-black text-gray-900 dark:text-white tracking-tight truncate max-w-[120px]">
                     {restaurantName}
                   </span>
                 </div>
-                
-                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[8px] font-bold uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[7px] font-bold uppercase tracking-wider">
                   Table 04
                 </span>
               </header>
 
-              {/* Mock Banner */}
+              {/* Mock Content */}
               <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-                
-                {/* Mock Categories tabs */}
+
+                {/* Category pills */}
                 <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-                  <span className="px-3 py-1 bg-primary text-white text-[8px] font-bold uppercase rounded-full shrink-0">
-                    Mains
-                  </span>
-                  <span className="px-3 py-1 bg-white dark:bg-zinc-900 text-gray-400 border border-zinc-200/50 dark:border-zinc-800/50 text-[8px] font-bold uppercase rounded-full shrink-0">
-                    Starters
-                  </span>
-                  <span className="px-3 py-1 bg-white dark:bg-zinc-900 text-gray-400 border border-zinc-200/50 dark:border-zinc-800/50 text-[8px] font-bold uppercase rounded-full shrink-0">
-                    Beverages
-                  </span>
+                  <span className="px-2.5 py-1 bg-primary text-white text-[7px] font-bold uppercase rounded-full shrink-0">Mains</span>
+                  <span className="px-2.5 py-1 bg-white dark:bg-zinc-900 text-gray-400 border border-zinc-200/50 dark:border-zinc-800/50 text-[7px] font-bold uppercase rounded-full shrink-0">Starters</span>
+                  <span className="px-2.5 py-1 bg-white dark:bg-zinc-900 text-gray-400 border border-zinc-200/50 dark:border-zinc-800/50 text-[7px] font-bold uppercase rounded-full shrink-0">Beverages</span>
                 </div>
 
-                {/* Mock Card Preview */}
-                <div className="bg-white dark:bg-zinc-900 rounded-2xl p-3 border border-zinc-200/30 dark:border-zinc-800/60 shadow-sm flex flex-col gap-2.5">
-                  
-                  {/* Photo area */}
-                  <div className="h-24 bg-zinc-100 dark:bg-zinc-800 rounded-xl relative overflow-hidden flex items-center justify-center">
+                {/* Mock Card */}
+                <div className="bg-white dark:bg-zinc-900 rounded-xl p-3 border border-zinc-200/30 dark:border-zinc-800/60 shadow-sm flex flex-col gap-2">
+                  <div className="h-20 bg-zinc-100 dark:bg-zinc-800 rounded-lg relative overflow-hidden">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=300&q=80"
-                      alt="Sushi preview"
+                      alt="Preview"
                       className="w-full h-full object-cover"
                     />
-                    <span className="absolute top-2 left-2 px-1.5 py-0.5 bg-primary/20 text-primary text-[7px] font-black uppercase tracking-wider rounded">
+                    <span className="absolute top-1.5 left-2 px-1.5 py-0.5 bg-primary/90 text-white text-[6px] font-black uppercase tracking-wider rounded">
                       ★ Popular
                     </span>
                   </div>
 
-                  {/* Body details */}
-                  <div className="space-y-1">
+                  <div className="space-y-0.5">
                     <div className="flex justify-between items-start gap-1">
-                      <span className="font-syne font-black text-[10px] text-gray-900 dark:text-white leading-tight">
-                        Truffle Butter Burger
-                      </span>
-                      <span className="text-primary font-syne font-black text-[9px] whitespace-nowrap">
-                        Rs. 1,450
-                      </span>
+                      <span className="font-black text-[9px] text-gray-900 dark:text-white leading-tight">Truffle Butter Burger</span>
+                      <span className="text-primary font-black text-[9px] whitespace-nowrap">Rs. 1,450</span>
                     </div>
-                    <p className="text-[8px] text-gray-400 dark:text-neutral-500 font-sans leading-relaxed line-clamp-2">
+                    <p className="text-[7px] text-gray-400 dark:text-neutral-500 leading-relaxed line-clamp-2">
                       Aged beef patty, black truffle butter, caramelized onions, and gruyère cheese.
                     </p>
                   </div>
 
-                  {/* Add button (mock primary button) */}
                   <div className="flex items-center justify-end pt-1">
-                    <button className="h-6.5 px-3 bg-primary text-white text-[8px] font-bold uppercase rounded-full flex items-center gap-1 shadow-sm shadow-primary/20 cursor-pointer">
+                    <button className="h-6 px-2.5 bg-primary text-white text-[7px] font-bold uppercase rounded-full flex items-center gap-1 shadow-sm cursor-pointer">
                       <span>Add to Cart</span>
-                      <ArrowRight className="w-2.5 h-2.5" />
+                      <ArrowRight className="w-2 h-2" />
                     </button>
                   </div>
                 </div>
 
-                {/* Action buttons preview */}
+                {/* Action row */}
                 <div className="flex items-center gap-2 pt-2 border-t border-zinc-200/30 dark:border-zinc-800/40">
-                  <button className="flex-1 h-7 text-[8px] font-bold uppercase border border-primary text-primary bg-transparent rounded-lg">
-                    Secondary Button
+                  <button className="flex-1 h-6 text-[7px] font-bold uppercase border border-primary text-primary bg-transparent rounded-md">
+                    Secondary
                   </button>
-                  <button className="flex-1 h-7 text-[8px] font-bold uppercase bg-primary text-white rounded-lg">
-                    Primary Action
+                  <button className="flex-1 h-6 text-[7px] font-bold uppercase bg-primary text-white rounded-md">
+                    Primary
                   </button>
                 </div>
 
               </div>
-
             </div>
 
           </div>
@@ -416,31 +494,37 @@ export default function BrandSettingsPage() {
 
       </div>
 
-      {/* Custom Confirm Modal */}
+      {/* ── Reset Confirm Modal ────────────────────────────────────────────── */}
       {showResetConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-[#0A0A0C] border border-gray-200 dark:border-neutral-800 rounded-3xl w-full max-w-md shadow-2xl p-6 relative animate-scale-up space-y-4">
-            <h3 className="font-syne font-black text-base text-gray-900 dark:text-white uppercase tracking-wider">
-              Reset Branding Settings?
-            </h3>
-            
-            <p className="text-xs text-gray-500 dark:text-neutral-450 leading-relaxed font-sans font-medium">
-              This will restore the default restaurant name ("DineAI Bistro"), default color theme (Rust Crimson), and clear your custom logo. This action cannot be undone.
-            </p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 rounded-2xl w-full max-w-sm shadow-2xl p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/30 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4.5 h-4.5 text-amber-500" />
+              </div>
+              <div>
+                <h3 className="font-sans font-black text-[13px] text-gray-900 dark:text-white tracking-tight">
+                  Reset Brand Settings?
+                </h3>
+                <p className="text-[11px] text-gray-500 dark:text-neutral-500 leading-relaxed mt-1">
+                  This will restore the default name, color, and clear your logo. This action cannot be undone.
+                </p>
+              </div>
+            </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowResetConfirm(false)}
-                className="px-4.5 h-10 rounded-xl hover:bg-gray-100 dark:hover:bg-neutral-800 border border-gray-200 dark:border-neutral-800 text-xs font-extrabold uppercase tracking-wider text-gray-500 hover:text-gray-900 dark:hover:text-white cursor-pointer transition-all active:scale-[0.98] select-none"
+                className="h-9 px-4 rounded-xl border border-gray-200/80 dark:border-neutral-800 text-[11px] font-bold text-gray-500 hover:text-gray-800 hover:bg-gray-50 dark:hover:bg-neutral-800 dark:hover:text-white cursor-pointer transition-all select-none"
               >
                 Cancel
               </button>
-              
+
               <button
                 type="button"
                 onClick={handleConfirmReset}
-                className="px-5 h-10 rounded-xl bg-red-600 hover:bg-red-750 text-white text-xs font-extrabold uppercase tracking-wider shadow-md shadow-red-650/15 cursor-pointer transition-all active:scale-[0.98] select-none"
+                className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer transition-all select-none"
               >
                 Confirm Reset
               </button>
@@ -448,6 +532,7 @@ export default function BrandSettingsPage() {
           </div>
         </div>
       )}
+
     </div>
   );
 }

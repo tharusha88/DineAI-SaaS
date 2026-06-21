@@ -11,23 +11,26 @@
   --border: 30 10% 12% / 0.1;
 }
 
-/* 2. Obsidian Black (Dark Mode) for Menu Page */
+/* 2. Deep Charcoal (Dark Mode) for Menu Page - Premium Modern Dark */
 [data-theme="obsidian"] {
-  --background: 240 10% 4%;          /* #0A0A0C */
-  --text: 40 10% 95%;                /* #F7F5F2 */
-  --primary: 12 74% 41%;             /* #B83A1B (Rust Crimson) */
+  --background: 228 12% 7%;          /* #0B0D12 - rich deep charcoal */
+  --text: 40 15% 92%;                /* #EDE9E2 - warm off-white */
+  --primary: 15 100% 60%;            /* #FF5A26 - vibrant orange/amber accent */
   --primary-foreground: 0 0% 100%;    /* #FFFFFF */
-  --accent: 240 6% 12%;              /* #1D1D20 */
-  --border: 40 10% 95% / 0.1;
+  --accent: 228 10% 13%;             /* #1C1F26 - elevated surface */
+  --border: 40 10% 95% / 0.06;
 }
 
-@theme inline {
+@theme {
   --color-background: hsl(var(--background));
   --color-text: hsl(var(--text));
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
   --color-accent: hsl(var(--accent));
   --color-border-custom: hsl(var(--border));
+}
+
+@theme inline {
   --font-serif: var(--font-playfair), Georgia, serif;
   --font-sans: var(--font-plus-jakarta), sans-serif;
   --font-syne: var(--font-syne), sans-serif;
@@ -206,4 +209,74 @@ body {
   animation: shadowScale 6s ease-in-out infinite;
 }
 
+/* Force Plus Jakarta Sans across the entire Admin Dashboard */
+.admin-font-override,
+.admin-font-override *:not(.font-mono):not(code):not(pre) {
+  font-family: var(--font-plus-jakarta), sans-serif !important;
+}
 
+/* ── Premium Modern Dark — utility classes ─────────────────── */
+
+/* Glowing orange shadow for primary action elements */
+.glow-orange {
+  box-shadow: 0 0 20px rgba(255, 90, 38, 0.30), 0 4px 16px rgba(255, 90, 38, 0.20);
+}
+.glow-orange-lg {
+  box-shadow: 0 0 32px rgba(255, 90, 38, 0.35), 0 8px 32px rgba(255, 90, 38, 0.25);
+}
+
+/* Shimmer / pulse for loading skeleton */
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+.animate-shimmer {
+  background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 75%);
+  background-size: 200% auto;
+  animation: shimmer 2s linear infinite;
+}
+
+/* Soft pill hover for category tabs */
+@keyframes tabGlow {
+  0%, 100% { box-shadow: 0 0 0 rgba(255,90,38,0); }
+  50%       { box-shadow: 0 0 12px rgba(255,90,38,0.18); }
+}
+.animate-tab-glow {
+  animation: tabGlow 2.5s ease-in-out infinite;
+}
+
+/* Floating card entrance */
+@keyframes floatIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-float-in {
+  animation: floatIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Autofill fix for all dark inputs */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #15171E inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #15171E inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+
+/* 4. Customize View Transitions Speed (3x Slower/Smoother) */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 900ms !important;
+}
+::view-transition-group(*) {
+  animation-duration: 900ms !important;
+}

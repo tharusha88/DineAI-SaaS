@@ -14,7 +14,7 @@ export default function AdminLayout({
 
   return (
     <ThemeProvider>
-      <div className="flex h-screen overflow-hidden bg-gray-50 text-gray-900 transition-colors duration-200 dark:bg-black/95 dark:text-white w-full">
+      <div className="admin-font-override flex h-screen overflow-hidden bg-gray-50 text-gray-900 transition-colors duration-200 dark:bg-black/95 dark:text-white w-full">
         
         {/* Sidebar Navigation */}
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />

@@ -132,14 +132,15 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md border-b border-zinc-200/50 dark:border-zinc-800/50 px-4 py-4 transition-all">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="flex flex-col">
-            {brandLogo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={brandLogo} alt="Logo" className="h-5.5 object-contain self-start mb-0.5 select-none" />
-            ) : (
-              <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                {brandName} portal
+            <div className="flex items-center gap-2 mb-0.5">
+              {brandLogo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={brandLogo} alt="Logo" className="h-5 object-contain select-none" />
+              )}
+              <span className="text-[10px] font-black uppercase tracking-wider text-primary">
+                {brandName} {brandLogo ? '' : 'portal'}
               </span>
-            )}
+            </div>
             <h1 className="text-lg font-black tracking-tight flex items-center gap-1.5 mt-0.5">
               <span>Table {tableNumber}</span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 font-normal border border-zinc-200/50 dark:border-zinc-700/50">
