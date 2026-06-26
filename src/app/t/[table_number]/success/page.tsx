@@ -68,6 +68,8 @@ export default async function SuccessPage({ params }: PageProps) {
     chef: dbItem.chef,
     chefEmail: dbItem.chef_email,
     chefAvatar: dbItem.chef_avatar,
+    rating: dbItem.rating !== undefined ? dbItem.rating : null,
+    reviewsCount: dbItem.reviews_count !== undefined ? dbItem.reviews_count : null,
   }));
 
   const safeCartItems = (cartItems || []).map((item) => ({

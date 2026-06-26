@@ -2,10 +2,23 @@
 
 import React, { useState, useEffect, useMemo, useTransition } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
 import { updateCartItemQuantity } from '@/app/actions/cartActions';
 import { supabase } from '@/utils/supabase/client';
 import CheckoutButton from '@/components/CheckoutButton';
+import dynamic from 'next/dynamic';
+
+const AIRecommendations = dynamic(() => import('@/components/AIRecommendations'), {
+  ssr: false,
+  loading: () => (
+    <div className="mt-6 -mx-4 px-5">
+      <div className="flex gap-3 overflow-hidden">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="shrink-0 w-[148px] h-[216px] rounded-2xl bg-[#15171E] border border-white/5 animate-pulse" />
+        ))}
+      </div>
+    </div>
+  )
+});
 
 interface CartItem {
   id: string;
@@ -23,20 +36,33 @@ interface MenuItem {
   price: number;
   imageUrl: string;
   category: string;
+  description: string;
   chef?: string;
+  popular?: boolean;
+  rating?: number | null;
+  reviewsCount?: number | null;
+}
+
+interface Payment {
+  id: string;
+  session_id: string;
+  guest_id?: string | null;
+  amount: number;
+  payment_method: string;
+  created_at: string;
 }
 
 interface CartListProps {
   initialCartItems: CartItem[];
   menuItems: MenuItem[];
   sessionId: string;
+  tableNumber: string;
+  allMenuItems?: MenuItem[];
 }
 
-export default function CartList({ initialCartItems, menuItems, sessionId }: CartListProps) {
-  const params = useParams();
-  const table_number = params?.table_number as string;
+export default function CartList({ initialCartItems, menuItems, sessionId, tableNumber, allMenuItems = [] }: CartListProps) {
   const [cartItems, setCartItems] = useState<CartItem[]>(initialCartItems);
-  const [payments, setPayments] = useState<any[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [isPending, startTransition] = useTransition();
 
   // 1. Subscribe to Supabase Realtime changes on cart_items for this session
@@ -106,8 +132,9 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
           const { eventType, new: newRecord, old: oldRecord } = payload;
           if (eventType === 'INSERT') {
             setPayments((prev) => {
-              if (prev.some((p) => p.id === newRecord.id)) return prev;
-              return [...prev, newRecord];
+              const newPayment = newRecord as any; // Cast as any or Payment to fix the build error
+              if (prev.some((p) => p.id === newPayment.id)) return prev;
+              return [...prev, newPayment];
             });
           } else if (eventType === 'UPDATE') {
             setPayments((prev) =>
@@ -251,6 +278,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
           imageUrl: matchedMenu.imageUrl,
           category: matchedMenu.category,
           chef: matchedMenu.chef,
+          rating: matchedMenu.rating,
           totalItemPrice: matchedMenu.price * item.quantity,
         };
       })
@@ -266,6 +294,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
         imageUrl: string;
         category: string;
         chef?: string;
+        rating?: number | null;
         totalItemPrice: number;
       }>;
   }, [activeCartItems, menuItems]);
@@ -343,9 +372,10 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
       {/* 1. Items List */}
       <div className="flex-grow space-y-3">
         {itemsWithPricing.map((item, idx) => {
-          // Dynamic rating calculation matching the mockup
-          const charSum = item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-          const rating = ((charSum % 5) * 0.1 + 4.5).toFixed(1);
+          // Get rating from DB, or use dynamic rating calculation matching the mockup as fallback
+          const rating = item.rating !== undefined && item.rating !== null
+            ? Number(item.rating).toFixed(1)
+            : (((item.name.split('').reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0) % 5) * 0.1) + 4.5).toFixed(1);
 
           const delayClass =
             idx % 3 === 0 ? 'delay-100' :
@@ -439,6 +469,20 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
           </svg>
         </button>
       </div>
+
+      {/* AI Smart Pairings — between voucher and subtotal receipt */}
+      {allMenuItems.length > 0 && (
+        <div className="mt-6 -mx-4 px-0">
+          <AIRecommendations
+            allMenuItems={allMenuItems}
+            cartItems={itemsWithPricing}
+            excludeIds={itemsWithPricing.map((i) => i.item_id)}
+            sessionId={sessionId}
+            tableNumber={tableNumber}
+            title="Frequently Ordered Together"
+          />
+        </div>
+      )}
 
       {/* 3. Price Calculations Summary */}
       <div className="mt-8 space-y-3 font-sans text-sm select-none animate-slide-up delay-300 px-1">

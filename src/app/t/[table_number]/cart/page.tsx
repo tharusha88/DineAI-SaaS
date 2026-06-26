@@ -72,6 +72,8 @@ export default async function CartPage({ params }: PageProps) {
     chef: dbItem.chef,
     chefEmail: dbItem.chef_email,
     chefAvatar: dbItem.chef_avatar,
+    rating: dbItem.rating !== undefined ? dbItem.rating : null,
+    reviewsCount: dbItem.reviews_count !== undefined ? dbItem.reviews_count : null,
   }));
 
   return (
@@ -114,6 +116,8 @@ export default async function CartPage({ params }: PageProps) {
           initialCartItems={cartItems || []}
           menuItems={menuItems}
           sessionId={activeSession.id}
+          tableNumber={table_number}
+          allMenuItems={menuItems}
         />
       </main>
     </div>

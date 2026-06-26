@@ -21,6 +21,20 @@ import { addToCart } from '@/app/actions/cartActions';
 import { getMenuItemReviews, submitMenuItemReview } from '@/app/actions/reviewActions';
 import { supabase } from '@/utils/supabase/client';
 import CallWaiterButton from '@/components/CallWaiterButton';
+import dynamic from 'next/dynamic';
+
+const AIRecommendations = dynamic(() => import('@/components/AIRecommendations'), {
+  ssr: false,
+  loading: () => (
+    <div className="mt-8">
+      <div className="flex gap-3 overflow-hidden px-5">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="shrink-0 w-[148px] h-[216px] rounded-2xl bg-[#15171E] border border-white/5 animate-pulse" />
+        ))}
+      </div>
+    </div>
+  )
+});
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 interface CartItem {
@@ -54,10 +68,11 @@ interface ItemDetailClientProps {
   item: MenuItem;
   sessionId: string;
   tableNumber: string;
+  allMenuItems?: MenuItem[];
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
-export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemDetailClientProps) {
+export default function ItemDetailClient({ item, sessionId, tableNumber, allMenuItems = [] }: ItemDetailClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -67,14 +82,21 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
 
   // ── Reviews state ──────────────────────────────────────────────────────────
-  const [reviewsList, setReviewsList] = useState<any[]>([]);
+  interface Review {
+    id: string;
+    item_id: string;
+    reviewer_name: string;
+    rating: number;
+    comment?: string;
+    created_at: string;
+  }
+  const [reviewsList, setReviewsList] = useState<Review[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(true);
   const [localRating, setLocalRating] = useState<string>('');
   const [localReviewsCount, setLocalReviewsCount] = useState<number>(0);
   const [ratingInput, setRatingInput] = useState(5);
   const [hoveredStar, setHoveredStar] = useState<number | null>(null);
   const [commentInput, setCommentInput] = useState('');
-  const [reviewerNameInput, setReviewerNameInput] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -120,20 +142,35 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
     return cartItems.filter((c) => c.status === 'added').reduce((sum, c) => sum + c.quantity, 0);
   }, [cartItems]);
 
-  // ── Reviews loading ────────────────────────────────────────────────────────
+  // ── Reviewer name pre-fill from localStorage ──
+  const [reviewerNameInput, setReviewerNameInput] = useState<string>('');
+
   useEffect(() => {
-    if (item.rating !== undefined && item.rating !== null) setLocalRating(Number(item.rating).toFixed(1));
-    if (item.reviewsCount !== undefined && item.reviewsCount !== null) setLocalReviewsCount(item.reviewsCount);
-  }, [item]);
+    if (typeof window !== 'undefined') {
+      const savedName = localStorage.getItem('dineai_guest_nickname');
+      if (savedName) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setReviewerNameInput(savedName);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     async function loadReviews() {
+      // Seed from server props immediately so UI shows real values before DB response
+      if (item.rating !== undefined && item.rating !== null) {
+        setLocalRating(Number(item.rating).toFixed(1));
+      }
+      if (item.reviewsCount !== undefined && item.reviewsCount !== null) {
+        setLocalReviewsCount(item.reviewsCount);
+      }
+
       setLoadingReviews(true);
       const res = await getMenuItemReviews(item.id);
       if (res.success && res.reviews) {
         setReviewsList(res.reviews);
         if (res.reviews.length > 0) {
-          const totalRating = res.reviews.reduce((sum, r) => sum + r.rating, 0);
+          const totalRating = res.reviews.reduce((sum: number, r: Review) => sum + r.rating, 0);
           setLocalRating((totalRating / res.reviews.length).toFixed(1));
           setLocalReviewsCount(res.reviews.length);
         } else if (item.rating === undefined || item.rating === null) {
@@ -144,12 +181,8 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
       setLoadingReviews(false);
     }
     loadReviews();
-  }, [item.id, item.rating]);
-
-  useEffect(() => {
-    const savedName = localStorage.getItem('dineai_guest_nickname');
-    if (savedName) setReviewerNameInput(savedName);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id]);
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -358,7 +391,7 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
 
       {/* ── CONTENT SHEET — framer-motion fade-in, staggered after hero ─── */}
       <motion.main
-        className="flex-grow relative -mt-8 z-10 flex flex-col gap-5 overflow-y-auto scrollbar-none pb-10"
+        className="flex-grow relative -mt-8 z-10 flex flex-col gap-5 overflow-y-auto scrollbar-none pb-36"
         style={{
           borderRadius: '2.5rem 2.5rem 0 0',
           background: '#0B0D12',
@@ -492,6 +525,17 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
             </div>
           ))}
         </div>
+
+        {/* ── AI SMART PAIRINGS ────────────────────────────────────────── */}
+        {allMenuItems.length > 0 && (
+          <AIRecommendations
+            currentItem={item}
+            allMenuItems={allMenuItems}
+            cartItems={cartItems}
+            sessionId={sessionId}
+            tableNumber={tableNumber}
+          />
+        )}
 
         {/* ── ACTION BAR (Order Now / Add to Cart) ───────────────────────── */}
         <div className="px-5 w-full pt-3 pb-2">
