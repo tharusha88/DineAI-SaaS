@@ -26,13 +26,13 @@ export default function MenuTemplate({ children }: { children: React.ReactNode }
       // Fill the phone-mockup container exactly as the original plain div did
       className="flex-grow flex flex-col w-full h-full relative overflow-hidden"
       // ── Entrance ────────────────────────────────────────────────────────────
-      initial={{ opacity: 0, y: 15, filter: 'blur(4px)' }}
-      animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-      // ── Exit: fast blur-out so the new page arrives promptly ─────────────
-      exit={{ opacity: 0, y: -15, filter: 'blur(4px)', transition: { duration: 0.2, ease: 'easeIn' } }}
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      // ── Exit ───────────────────────────────────────────────────────────────
+      exit={{ opacity: 0, y: -15, transition: { duration: 0.2, ease: 'easeIn' } }}
       // ── Entrance timing: Apple-style premium deceleration curve ──────────
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      style={{ willChange: 'opacity, transform, filter' }}
+      style={{ willChange: 'opacity, transform' }}
     >
       {children}
     </motion.div>

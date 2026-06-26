@@ -47,6 +47,23 @@ export default async function ItemDetailPage({ params }: PageProps) {
     redirect(`/t/${table_number}/menu`);
   }
 
+  // 3b. Fetch all menu items for AI pairing recommendations
+  const { data: allDbItems } = await supabaseAdmin
+    .from('menu_items')
+    .select('id, name, price, category, description, image_url, popular, rating, reviews_count');
+
+  const allMenuItems = (allDbItems || []).map((m) => ({
+    id: m.id,
+    name: m.name,
+    price: Number(m.price),
+    category: m.category,
+    description: m.description,
+    imageUrl: m.image_url,
+    popular: m.popular,
+    rating: m.rating !== undefined ? m.rating : null,
+    reviewsCount: m.reviews_count !== undefined ? m.reviews_count : null,
+  }));
+
   // 4. Fetch online chefs to assign the item dynamically
   const { data: chefs } = await supabaseAdmin
     .from('kitchen_staff')
@@ -110,6 +127,7 @@ export default async function ItemDetailPage({ params }: PageProps) {
       item={item}
       sessionId={activeSession.id}
       tableNumber={table_number}
+      allMenuItems={allMenuItems}
     />
   );
 }
