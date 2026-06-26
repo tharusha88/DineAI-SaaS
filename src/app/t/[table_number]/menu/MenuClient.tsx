@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, ViewTransition } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ViewTransition } from 'react';
 import {
   ShoppingCart,
   Flame,
@@ -14,7 +15,6 @@ import {
   ChevronRight,
   UtensilsCrossed,
 } from 'lucide-react';
-import AddToCartButton from '@/components/AddToCartButton';
 import { MenuItem } from './menuData';
 import { supabase } from '@/utils/supabase/client';
 import CallWaiterButton from '@/components/CallWaiterButton';
@@ -62,144 +62,15 @@ interface MenuClientProps {
   menuItems: MenuItem[];
 }
 
-// ─── Component ──────────────────────────────────────────────────────────────
+// ─── Main Menu Component ─────────────────────────────────────────────────────
 export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuClientProps) {
   const router = useRouter();
   const [selectedCategory, setSelectedCategory] = useState('Popular');
   const [cartItems, setCartItems] = useState<any[]>([]);
 
-  const runShatterAnimation = (imgEl: HTMLImageElement, rect: DOMRect, onComplete: () => void) => {
-    imgEl.style.opacity = '0';
-    imgEl.style.transition = 'none';
-
-    const canvas = document.createElement('canvas');
-    canvas.style.position = 'fixed';
-    canvas.style.top = '0';
-    canvas.style.left = '0';
-    canvas.style.width = '100vw';
-    canvas.style.height = '100vh';
-    canvas.style.zIndex = '99999';
-    canvas.style.pointerEvents = 'none';
-    document.body.appendChild(canvas);
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      document.body.removeChild(canvas);
-      imgEl.style.opacity = '1';
-      onComplete();
-      return;
-    }
-
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    const ROWS = 6;
-    const COLS = 6;
-    const pieces: Array<{
-      sx: number; sy: number; sw: number; sh: number;
-      x: number; y: number; w: number; h: number;
-      vx: number; vy: number;
-      angle: number; va: number;
-      opacity: number;
-    }> = [];
-
-    const sw = imgEl.naturalWidth / COLS;
-    const sh = imgEl.naturalHeight / ROWS;
-    const dw = rect.width / COLS;
-    const dh = rect.height / ROWS;
-
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const centerX = rect.left + rect.width / 2;
-        const centerY = rect.top + rect.height / 2;
-        const pX = rect.left + c * dw + dw / 2;
-        const pY = rect.top + r * dh + dh / 2;
-        const angle = Math.atan2(pY - centerY, pX - centerX);
-        const speed = Math.random() * 4 + 2;
-
-        pieces.push({
-          sx: c * sw,
-          sy: r * sh,
-          sw: sw,
-          sh: sh,
-          x: rect.left + c * dw,
-          y: rect.top + r * dh,
-          w: dw,
-          h: dh,
-          vx: Math.cos(angle) * speed + (Math.random() - 0.5) * 2,
-          vy: Math.sin(angle) * speed - Math.random() * 5 - 2,
-          angle: 0,
-          va: (Math.random() - 0.5) * 0.15,
-          opacity: 1,
-        });
-      }
-    }
-
-    let startTime: number | null = null;
-    const duration = 650;
-    const gravity = 0.45;
-
-    const animate = (timestamp: number) => {
-      if (!startTime) startTime = timestamp;
-      const elapsed = timestamp - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      pieces.forEach((p) => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += gravity;
-        p.angle += p.va;
-        p.opacity = 1 - progress;
-
-        ctx.save();
-        ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
-        ctx.rotate(p.angle);
-        ctx.globalAlpha = p.opacity;
-        ctx.drawImage(imgEl, p.sx, p.sy, p.sw, p.sh, -p.w / 2, -p.h / 2, p.w, p.h);
-        ctx.restore();
-      });
-
-      if (progress < 1) {
-        requestAnimationFrame(animate);
-      } else {
-        document.body.removeChild(canvas);
-        onComplete();
-        setTimeout(() => {
-          if (imgEl) imgEl.style.opacity = '1';
-        }, 1200);
-      }
-    };
-
-    requestAnimationFrame(animate);
-  };
-
-  const handleCardClick = (href: string, event: React.MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    const cardEl = event.currentTarget;
-    const imgEl = cardEl.querySelector('img');
-    if (!imgEl) {
-      router.push(href);
-      return;
-    }
-
-    const rect = imgEl.getBoundingClientRect();
-    runShatterAnimation(imgEl, rect, () => {
-      router.push(href);
-    });
-  };
-
   // Apply premium dark theme
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', 'obsidian');
-
-    // Proactively restore all image opacities on mount/BFcache reload
-    const images = document.querySelectorAll('img');
-    images.forEach((img) => {
-      (img as HTMLImageElement).style.opacity = '1';
-    });
-
     return () => { document.documentElement.removeAttribute('data-theme'); };
   }, []);
 
@@ -253,6 +124,13 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
     );
   }, [selectedCategory, menuItems]);
 
+  // Navigate to item detail page with hero transition
+  const handleItemClick = useCallback((item: MenuItem) => {
+    router.push(`/t/${tableNumber}/menu/${item.id}`, {
+      transitionTypes: ['nav-forward'],
+    });
+  }, [router, tableNumber]);
+
   return (
     <div
       className="h-full flex flex-col antialiased overflow-hidden relative"
@@ -272,12 +150,10 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
       <header className="w-full px-5 pt-11 pb-3 shrink-0">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div className="space-y-0.5">
-            {/* Overline label */}
             <p className="text-[9px] font-sans font-semibold uppercase tracking-[0.22em]"
               style={{ color: 'rgba(255,90,38,0.75)' }}>
               Table {tableNumber}
             </p>
-            {/* Elegant mixed-weight headline */}
             <h1 className="text-[22px] leading-tight tracking-tight text-white/90 font-sans font-semibold">
               Explore Our{' '}
               <span style={{ color: '#FF5A26' }}>Menu</span>
@@ -287,7 +163,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
           <div className="flex items-center gap-2.5">
             <CallWaiterButton sessionId={sessionId} tableNumber={tableNumber} size="md" />
 
-            {/* Cart icon — glass pill */}
+            {/* Cart icon */}
             <Link
               href={`/t/${tableNumber}/cart`}
               className="relative w-10 h-10 rounded-2xl flex items-center justify-center text-white/80 hover:text-white transition-all cursor-pointer select-none"
@@ -381,11 +257,10 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                 : Math.floor((item.name.split('').reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0) * 7) % 400 + 80);
 
               return (
-                <Link
+                <button
                   key={item.id}
-                  href={`/t/${tableNumber}/menu/${item.id}`}
-                  onClick={(e) => handleCardClick(`/t/${tableNumber}/menu/${item.id}`, e)}
-                  className={`relative w-full rounded-3xl overflow-hidden cursor-pointer group block transition-all duration-300 active:scale-[0.98] ${animClass}`}
+                  onClick={() => handleItemClick(item)}
+                  className={`relative w-full rounded-3xl overflow-hidden cursor-pointer group block transition-all duration-300 active:scale-[0.97] ${animClass} text-left`}
                   style={{
                     aspectRatio: '4 / 3.2',
                     animationDelay: `${index * 90}ms`,
@@ -394,12 +269,16 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                     boxShadow: '0 8px 40px rgba(0,0,0,0.45), 0 2px 8px rgba(0,0,0,0.3)',
                   }}
                 >
-                  {/* Full-bleed food image */}
-                  <div className="absolute inset-0 block z-0">
-                    <MenuImage src={item.imageUrl} alt={item.name} />
+                  {/* Full-bleed food image — wrapped in ViewTransition for hero morph */}
+                  <div className="absolute inset-0 block z-0 overflow-hidden">
+                    <ViewTransition name={`item-img-${item.id}`} share="morph">
+                      <div className="w-full h-full">
+                        <MenuImage src={item.imageUrl} alt={item.name} />
+                      </div>
+                    </ViewTransition>
                   </div>
 
-                  {/* Subtle drop-shadow glow behind image */}
+                  {/* Subtle glow */}
                   <div
                     className="absolute inset-0 z-[1] pointer-events-none"
                     style={{
@@ -407,7 +286,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                     }}
                   />
 
-                  {/* Full gradient vignette */}
+                  {/* Gradient vignette */}
                   <div
                     className="absolute inset-0 z-10 pointer-events-none"
                     style={{
@@ -431,24 +310,9 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                     </div>
                   </div>
 
-                  {/* Popular badge */}
-                  {item.popular && (
-                    <div className="absolute top-3.5 right-3.5 z-20 pointer-events-none">
-                      <span
-                        className="text-[8px] font-sans font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full flex items-center gap-1"
-                        style={{
-                          background: 'rgba(255,90,38,0.18)',
-                          backdropFilter: 'blur(8px)',
-                          border: '1px solid rgba(255,90,38,0.30)',
-                          color: '#FF7A50',
-                        }}
-                      >
-                        <Flame size={8} /> Popular
-                      </span>
-                    </div>
-                  )}
 
-                  {/* Bottom frosted tray */}
+
+                  {/* Bottom tray */}
                   <div
                     className="absolute bottom-0 left-0 right-0 z-20 p-3.5 flex items-end justify-between gap-3"
                     style={{
@@ -475,7 +339,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                       <ChevronRight size={14} className="text-white" strokeWidth={2.5} />
                     </div>
                   </div>
-                </Link>
+                </button>
               );
             })
           ) : (

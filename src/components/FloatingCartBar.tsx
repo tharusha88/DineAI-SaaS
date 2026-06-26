@@ -80,7 +80,7 @@ export default function FloatingCartBar({ session_id, menuItems, tableNumber }: 
   return (
     /* ── Elevated Floating Pill ─────────────────────────────────────────── */
     <div
-      className="fixed bottom-0 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:max-w-md z-50 px-5 py-4 pb-8 animate-slide-up"
+      className="absolute bottom-0 left-0 right-0 w-full z-50 px-5 py-4 pb-8 animate-slide-up"
       style={{
         background: 'transparent',
         pointerEvents: 'none',
