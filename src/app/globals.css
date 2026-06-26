@@ -271,12 +271,77 @@ textarea:-webkit-autofill:focus {
   -webkit-text-fill-color: #ffffff !important;
 }
 
-/* 4. Customize View Transitions Speed (3x Slower/Smoother) */
-::view-transition-group(root),
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 900ms !important;
+/* ═══════════════════════════════════════════════════════════════════════════
+   4. View Transitions — Hero Morph + Directional Navigation
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Hero image morph (shared element) ─────────────────────────────────── */
+::view-transition-group(.morph) {
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
-::view-transition-group(*) {
-  animation-duration: 900ms !important;
+::view-transition-image-pair(.morph) {
+  /* Blurs the crossfade seam mid-flight for a silky morph */
+  animation-name: dineai-hero-blur;
+}
+@keyframes dineai-hero-blur {
+  0%   { filter: blur(0px);  }
+  30%  { filter: blur(2px);  }
+  100% { filter: blur(0px);  }
+}
+
+/* ── Forward navigation: content slides left-in ─────────────────────────── */
+::view-transition-old(.nav-forward) {
+  --slide-offset: -50px;
+  animation:
+    180ms ease-in both dineai-fade reverse,
+    420ms cubic-bezier(0.32,0.72,0,1) both dineai-slide reverse;
+}
+::view-transition-new(.nav-forward) {
+  --slide-offset: 50px;
+  animation:
+    220ms ease-out 180ms both dineai-fade,
+    420ms cubic-bezier(0.32,0.72,0,1) both dineai-slide;
+}
+
+/* ── Back navigation: content slides right-in ───────────────────────────── */
+::view-transition-old(.nav-back) {
+  --slide-offset: 50px;
+  animation:
+    180ms ease-in both dineai-fade reverse,
+    420ms cubic-bezier(0.32,0.72,0,1) both dineai-slide reverse;
+}
+::view-transition-new(.nav-back) {
+  --slide-offset: -50px;
+  animation:
+    220ms ease-out 180ms both dineai-fade,
+    420ms cubic-bezier(0.32,0.72,0,1) both dineai-slide;
+}
+
+/* Shared keyframes */
+@keyframes dineai-fade {
+  from { opacity: 0; filter: blur(2px); }
+  to   { opacity: 1; filter: blur(0);   }
+}
+@keyframes dineai-slide {
+  from { translate: var(--slide-offset); }
+  to   { translate: 0; }
+}
+
+/* ── Keep the floating nav header fixed during slides ───────────────────── */
+::view-transition-group(detail-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(detail-header) { display: none; }
+::view-transition-new(detail-header) { animation: none; }
+
+/* ── Respect reduced-motion preference ─────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
 }

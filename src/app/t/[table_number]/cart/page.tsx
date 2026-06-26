@@ -75,13 +75,13 @@ export default async function CartPage({ params }: PageProps) {
   }));
 
   return (
-    <div className="flex-grow bg-[#061E29] text-white flex flex-col antialiased relative overflow-hidden">
+    <div className="flex-grow bg-[#0B0D12] text-white flex flex-col antialiased relative overflow-hidden">
       {/* Background Decorative Glows */}
-      <div className="absolute top-[-80px] left-[-80px] w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-[-80px] right-[-80px] w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
+      <div className="absolute top-[-80px] left-[-80px] w-80 h-80 rounded-full bg-[#FF5A26]/5 blur-[100px] pointer-events-none" />
+      <div className="absolute bottom-[-80px] right-[-80px] w-80 h-80 rounded-full bg-[#FF5A26]/5 blur-[100px] pointer-events-none" />
 
       {/* 1. Header (padded to clear notch) */}
-      <header className="sticky top-0 z-45 w-full bg-[#061E29]/80 backdrop-blur-md border-b border-white/10 px-4 pt-8 pb-4 transition-all animate-fade-in shrink-0">
+      <header className="sticky top-0 z-45 w-full bg-[#0B0D12]/80 backdrop-blur-md border-b border-white/5 px-4 pt-8 pb-4 transition-all animate-fade-in shrink-0">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <Link
             href={`/t/${table_number}/menu`}
@@ -99,7 +99,7 @@ export default async function CartPage({ params }: PageProps) {
             </svg>
           </Link>
           
-          <h1 className="text-lg font-syne font-black tracking-wide text-white select-none">
+          <h1 className="text-lg font-sans font-semibold tracking-tight text-white select-none">
             Cart
           </h1>
 
@@ -108,10 +108,7 @@ export default async function CartPage({ params }: PageProps) {
       </header>
 
       {/* 2. Content Body (Scrollable independently) */}
-      <main className="flex-grow overflow-y-auto scrollbar-none max-w-md mx-auto w-full px-4 pt-6 pb-6 relative z-10 flex flex-col">
-        <h1 className="text-4xl font-serif font-bold tracking-tight mb-6 flex items-baseline gap-2 animate-slide-in-left">
-          <span>Your Cart</span>
-        </h1>
+      <main className="flex-grow overflow-y-auto scrollbar-none max-w-md mx-auto w-full px-4 pt-6 pb-32 relative z-10 flex flex-col">
 
         <CartList
           initialCartItems={cartItems || []}

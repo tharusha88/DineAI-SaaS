@@ -299,7 +299,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
 
   if (itemsWithPricing.length === 0) {
     return (
-      <div className="flex-grow flex flex-col items-center justify-center text-center p-8 border border-white/10 rounded-3xl bg-[#061E29] min-h-[350px] animate-scale-up font-sans text-white">
+      <div className="flex-grow flex flex-col items-center justify-center text-center p-8 border border-white/5 rounded-3xl bg-[#0B0D12] min-h-[350px] animate-scale-up font-sans text-white">
         <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-white/40">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -341,7 +341,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
       )}
 
       {/* 1. Items List */}
-      <div className="flex-grow">
+      <div className="flex-grow space-y-3">
         {itemsWithPricing.map((item, idx) => {
           // Dynamic rating calculation matching the mockup
           const charSum = item.name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
@@ -355,7 +355,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
           return (
             <div
               key={item.id}
-              className={`flex items-center gap-4 py-4 border-b border-dashed border-white/10 w-full animate-slide-up ${delayClass}`}
+              className={`flex items-center gap-4 p-4 rounded-2xl bg-[#15171E] border border-white/5 w-full animate-slide-up ${delayClass}`}
             >
               {/* Item Image */}
               <div className="relative w-20 h-20 rounded-2xl overflow-hidden shrink-0 bg-white/5 border border-white/10">
@@ -390,29 +390,29 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
 
                   {item.status === 'added' ? (
                     /* Quantity controls pill shape */
-                    <div className="flex items-center gap-2.5 bg-white/10 border border-white/5 rounded-full px-2 py-0.5 shadow-sm">
+                    <div className="flex items-center rounded-full shrink-0 bg-[#0B0D12] border border-white/5 p-1 gap-1">
                       <button
                         onClick={() => handleQuantityChange(item.id, item.quantity, -1)}
                         disabled={isPending}
-                        className="w-5 h-5 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/5 cursor-pointer disabled:opacity-50 select-none font-bold text-sm"
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer disabled:opacity-35 focus:outline-none"
                       >
-                        -
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 12h-15" /></svg>
                       </button>
-                      <span className="text-[11px] font-black text-white w-3.5 text-center">
+                      <span className="text-sm font-medium text-white/90 min-w-[20px] text-center select-none">
                         {item.quantity}
                       </span>
                       <button
                         onClick={() => handleQuantityChange(item.id, item.quantity, 1)}
                         disabled={isPending}
-                        className="w-5 h-5 rounded-full bg-[#FF5500] hover:bg-[#FF6611] flex items-center justify-center text-white cursor-pointer disabled:opacity-50 select-none font-bold text-sm"
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer focus:outline-none"
                       >
-                        +
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
                       </button>
                     </div>
                   ) : (
-                    /* Status badge for ordered/served but unpaid items */
-                    <div className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-full px-3 py-1 text-[10px] text-neutral-400 font-bold uppercase tracking-wider select-none">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#FF5500] animate-pulse" />
+                    /* Sleek Status badge for ordered/served items */
+                    <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full uppercase text-[10px] tracking-wider font-bold select-none ${item.status === 'served' ? 'bg-green-500/10 text-green-400' : 'bg-orange-500/10 text-orange-400'}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${item.status === 'served' ? 'bg-green-400' : 'bg-orange-400 animate-pulse'}`} />
                       <span>{item.status}</span>
                     </div>
                   )}
@@ -424,16 +424,16 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
       </div>
 
       {/* 2. Voucher Code Section */}
-      <div className="bg-white/5 border border-white/10 rounded-2xl p-3 flex items-center gap-3 mt-6 w-full select-none animate-slide-up delay-200">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-5 h-5 text-[#FF5500] shrink-0">
+      <div className="bg-white/5 border border-white/5 rounded-2xl p-3.5 flex items-center gap-3 mt-6 w-full select-none animate-slide-up delay-200 hover:bg-white/10 focus-within:bg-white/10 focus-within:border-white/10 transition-all cursor-text">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-5 h-5 text-[#FF5A26] shrink-0">
           <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 6v.75m0 3v.75m0 3v.75m0 3V18m-9-12h12c1.38 0 2.5 1.12 2.5 2.5V10c0 .28-.22.5-.5.5h-.75a2.25 2.25 0 0 0-2.25 2.25v.5a2.25 2.25 0 0 0 2.25 2.25h.75c.28 0 .5.22.5.5v2c0 1.38-1.12 2.5-2.5 2.5H7.5A2.5 2.5 0 0 1 5 16.5V14c0-.28.22-.5.5-.5h.75A2.25 2.25 0 0 0 8.5 11.25v-.5A2.25 2.25 0 0 0 6.25 8.5H5.5a.5.5 0 0 1-.5-.5V8A2.5 2.5 0 0 1 7.5 5.5Z" />
         </svg>
         <input
           type="text"
           placeholder="Enter your voucher code"
-          className="flex-grow bg-transparent border-none outline-none text-sm text-white placeholder-white/35 font-sans"
+          className="flex-grow bg-transparent border-none outline-none text-[13px] font-medium text-white placeholder-gray-500 font-sans"
         />
-        <button className="text-white hover:text-[#FF5500] transition-colors shrink-0 cursor-pointer">
+        <button className="text-gray-300 hover:text-[#FF5A26] transition-colors shrink-0 cursor-pointer">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-4 h-4">
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
@@ -441,18 +441,18 @@ export default function CartList({ initialCartItems, menuItems, sessionId }: Car
       </div>
 
       {/* 3. Price Calculations Summary */}
-      <div className="mt-8 space-y-3 font-sans text-sm select-none animate-slide-up delay-300">
+      <div className="mt-8 space-y-3 font-sans text-sm select-none animate-slide-up delay-300 px-1">
         <div className="flex justify-between items-center">
-          <span className="text-neutral-400 font-medium">Subtotal</span>
+          <span className="text-gray-300 font-medium">Subtotal</span>
           <span className="font-bold text-white">${subtotal.toFixed(2)}</span>
         </div>
         <div className="flex justify-between items-center">
-          <span className="text-neutral-400 font-medium">Delivery Fee</span>
+          <span className="text-gray-300 font-medium">Service Charge</span>
           <span className="font-bold text-white">${deliveryFee.toFixed(2)}</span>
         </div>
-        <div className="flex justify-between items-center pt-3 border-t border-dashed border-white/10">
-          <span className="text-base font-bold text-white">Total Amount</span>
-          <span className="text-lg font-black text-white">${total.toFixed(2)}</span>
+        <div className="flex justify-between items-center pt-4 border-t border-white/10 mt-4">
+          <span className="text-lg font-bold text-white">Total Amount</span>
+          <span className="text-2xl font-black text-white">${total.toFixed(2)}</span>
         </div>
       </div>
 
