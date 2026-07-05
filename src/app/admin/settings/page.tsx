@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Save, Upload, Sparkles, Smartphone, Eye, ArrowRight, Check, CheckCircle2, AlertTriangle, X } from 'lucide-react';
+import { Save, Upload, Sparkles, Smartphone, Eye, ArrowRight, Check, CheckCircle2, AlertTriangle, X, Sliders, Loader2 } from 'lucide-react';
+import { supabase } from '@/utils/supabase/client';
 
 // Preset Brand Colors (Hex values)
 const BRAND_PRESETS = [
-  { name: 'KFC Red', hex: '#D61A22' },
+  { name: 'KFC Red', hex: '#a51e24ff' },
   { name: 'Starbucks Green', hex: '#00704A' },
   { name: "McDonald's Yellow", hex: '#FFC72C' },
   { name: 'Royal Blue', hex: '#00539C' },
@@ -85,6 +86,11 @@ export default function BrandSettingsPage() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
+  // ── KDS settings state ──────────────────────────────────────────────────────
+  const [enableKdsAlerts, setEnableKdsAlerts] = useState(true);
+  const [isUpdatingKds, setIsUpdatingKds] = useState(false);
+  const [isLoadingKds, setIsLoadingKds] = useState(true);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── Toast Helpers ──────────────────────────────────────────────────────────
@@ -132,8 +138,58 @@ export default function BrandSettingsPage() {
       document.documentElement.style.setProperty('--primary', hexToHSL(savedColor));
     }
     if (savedLogo) setLogo(savedLogo);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ── Load KDS settings from Supabase on mount ──────────────────────────────
+  useEffect(() => {
+    const fetchKdsSetting = async () => {
+      try {
+        setIsLoadingKds(true);
+        const { data, error } = await supabase
+          .from('restaurant_settings')
+          .select('enable_kds_alerts')
+          .eq('id', 1)
+          .single();
+
+        if (error) {
+          console.warn('Could not fetch restaurant settings, using default:', error.message);
+        } else if (data) {
+          setEnableKdsAlerts(data.enable_kds_alerts);
+        }
+      } catch (err) {
+        console.error('Error fetching settings:', err);
+      } finally {
+        setIsLoadingKds(false);
+      }
+    };
+
+    fetchKdsSetting();
+  }, []);
+
+  // ── Toggle KDS alerts preference handler ──────────────────────────────────
+  const handleToggleKdsAlerts = async () => {
+    if (isUpdatingKds) return;
+    setIsUpdatingKds(true);
+    const nextValue = !enableKdsAlerts;
+
+    try {
+      const { error } = await supabase
+        .from('restaurant_settings')
+        .update({ enable_kds_alerts: nextValue })
+        .eq('id', 1);
+
+      if (error) throw error;
+
+      setEnableKdsAlerts(nextValue);
+      showToast('success', 'Rules Updated', `KDS waiter assistance alerts have been ${nextValue ? 'enabled' : 'disabled'}.`);
+    } catch (err: any) {
+      console.error('Failed to update KDS settings:', err);
+      showToast('error', 'Update Failed', err.message || 'Could not update KDS notification preferences.');
+    } finally {
+      setIsUpdatingKds(false);
+    }
+  };
 
   // ── Real-time color preview ────────────────────────────────────────────────
   const handleColorChange = (colorHex: string) => {
@@ -202,7 +258,8 @@ export default function BrandSettingsPage() {
     <div className="space-y-6 pb-12 font-sans">
 
       {/* Slide-in animation keyframe */}
-      <style dangerouslySetInnerHTML={{ __html: `
+      <style dangerouslySetInnerHTML={{
+        __html: `
         @keyframes slideInRight {
           from { opacity: 0; transform: translateX(16px); }
           to   { opacity: 1; transform: translateX(0); }
@@ -382,6 +439,43 @@ export default function BrandSettingsPage() {
                   Remove Logo
                 </button>
               )}
+            </div>
+          </div>
+
+          {/* Kitchen Notification Rules Card */}
+          <div className="bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-6 space-y-5">
+            <div className="flex items-center gap-2.5 pb-4 border-b border-gray-100 dark:border-neutral-800/60">
+              <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
+                <Sliders className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-555" />
+              </div>
+              <h3 className="font-sans font-black text-[12px] text-gray-800 dark:text-neutral-200 uppercase tracking-[0.08em]">
+                Kitchen Notification Rules
+              </h3>
+            </div>
+
+            <p className="text-[11px] text-gray-400 dark:text-neutral-500 leading-relaxed font-sans">
+              Control system behavior for live floor assistance. Toggle whether 'Call Waiter' alerts should broadcast directly to the kitchen KDS console.
+            </p>
+
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-[12px] font-bold text-gray-700 dark:text-neutral-300">
+                Enable KDS Waiter SOS Alerts
+              </span>
+              <button
+                onClick={handleToggleKdsAlerts}
+                disabled={isLoadingKds || isUpdatingKds}
+                className={`w-11 h-6 flex items-center rounded-full p-1 cursor-pointer transition-all duration-300 select-none outline-none ${enableKdsAlerts ? 'bg-primary' : 'bg-gray-200 dark:bg-neutral-850'
+                  } ${isLoadingKds || isUpdatingKds ? 'opacity-60 cursor-not-allowed' : ''}`}
+              >
+                <div
+                  className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-all duration-300 flex items-center justify-center ${enableKdsAlerts ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                >
+                  {isUpdatingKds && (
+                    <Loader2 className="w-2.5 h-2.5 text-primary animate-spin" />
+                  )}
+                </div>
+              </button>
             </div>
           </div>
         </div>

@@ -10,7 +10,8 @@ import {
   UtensilsCrossed,
   QrCode,
   Settings2,
-  X 
+  X,
+  Users
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -28,6 +29,7 @@ export default function Sidebar({ isOpen = false, onClose }: SidebarProps) {
     { name: 'Menu Editor', href: '/admin/menu', icon: UtensilsCrossed },
     { name: 'QR Center', href: '/admin/qr', icon: QrCode },
     { name: 'Brand Settings', href: '/admin/settings', icon: Settings2 },
+    { name: 'Staff Control', href: '/admin/staff', icon: Users },
   ];
 
   return (

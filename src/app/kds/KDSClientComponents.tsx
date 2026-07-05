@@ -248,6 +248,21 @@ export function KDSNotificationCenter() {
   };
   // Fetch calls helper
   const fetchCalls = async (playSoundOnNew = false) => {
+    try {
+      const { data: settings } = await supabase
+        .from('restaurant_settings')
+        .select('enable_kds_alerts')
+        .eq('id', 1)
+        .single();
+
+      if (settings && !settings.enable_kds_alerts) {
+        setActiveCalls([]);
+        return;
+      }
+    } catch (err) {
+      console.warn("Failed to check KDS settings in fetchCalls:", err);
+    }
+
     const { data, error } = await supabase
       .from('waiter_calls')
       .select('*')
@@ -293,26 +308,44 @@ export function KDSNotificationCenter() {
           schema: 'public',
           table: 'waiter_calls',
         },
-        (payload) => {
+        async (payload) => {
           const { eventType, new: newRecord, old: oldRecord } = payload;
 
           if (eventType === 'INSERT') {
             if (newRecord.status === 'pending') {
-              playNotificationSound();
-              setActiveCalls((prev) => {
-                if (prev.some((c) => c.id === newRecord.id)) return prev;
-                return [newRecord, ...prev];
-              });
+              // Fetch settings state dynamically on new event
+              const { data: settings } = await supabase
+                .from('restaurant_settings')
+                .select('enable_kds_alerts')
+                .eq('id', 1)
+                .single();
+
+              if (settings && settings.enable_kds_alerts) {
+                playNotificationSound();
+                setActiveCalls((prev) => {
+                  if (prev.some((c) => c.id === newRecord.id)) return prev;
+                  return [newRecord, ...prev];
+                });
+              }
             }
           } else if (eventType === 'UPDATE') {
             if (newRecord.status === 'resolved') {
               setActiveCalls((prev) => prev.filter((c) => c.id !== newRecord.id));
             } else if (newRecord.status === 'pending') {
-              playNotificationSound();
-              setActiveCalls((prev) => {
-                const filtered = prev.filter((c) => c.id !== newRecord.id);
-                return [newRecord, ...filtered];
-              });
+              // Fetch settings state dynamically on new event
+              const { data: settings } = await supabase
+                .from('restaurant_settings')
+                .select('enable_kds_alerts')
+                .eq('id', 1)
+                .single();
+
+              if (settings && settings.enable_kds_alerts) {
+                playNotificationSound();
+                setActiveCalls((prev) => {
+                  const filtered = prev.filter((c) => c.id !== newRecord.id);
+                  return [newRecord, ...filtered];
+                });
+              }
             }
           } else if (eventType === 'DELETE') {
             const deletedId = oldRecord?.id;
