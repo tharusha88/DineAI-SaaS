@@ -132,8 +132,11 @@ export default async function KDSPage() {
                                     pendingBatches.map((batch) => (
                                         <div
                                             key={batch.id}
-                                            className="bg-zinc-950/65 backdrop-blur-sm border border-white/5 hover:border-white/10 rounded-xl p-5 shadow-lg transition-all duration-205 flex flex-col gap-4"
+                                            className="relative group bg-gradient-to-b from-zinc-900/90 to-zinc-950/95 backdrop-blur-xl border border-white/[0.05] hover:border-orange-500/30 rounded-2xl p-5 shadow-[0_8px_32px_rgba(0,0,0,0.5)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.7)] hover:-translate-y-1.5 transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] flex flex-col gap-4 overflow-hidden transform-gpu"
                                         >
+                                            {/* Ambient background aura glow that appears on hover */}
+                                            <div className="absolute -inset-px bg-gradient-to-b from-white/[0.08] to-transparent rounded-2xl opacity-100 group-hover:opacity-0 transition-opacity duration-500 pointer-events-none" />
+                                            <div className="absolute -inset-px bg-gradient-to-b from-orange-500/10 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
                                             <div className="flex items-start justify-between gap-4">
                                                 <div>
                                                     <span className="text-[10px] text-zinc-400 font-mono tracking-widest uppercase">
@@ -199,8 +202,11 @@ export default async function KDSPage() {
                                     cookingBatches.map((batch) => (
                                         <div
                                             key={batch.id}
-                                            className="bg-zinc-950/65 backdrop-blur-sm border border-[#B83A1B]/30 hover:border-[#B83A1B]/50 rounded-xl p-5 shadow-lg shadow-[#B83A1B]/5 transition-all duration-205 flex flex-col gap-4"
+                                            className="relative group bg-gradient-to-b from-zinc-900/90 to-zinc-950/95 backdrop-blur-xl border border-white/[0.05] hover:border-orange-500/30 rounded-2xl p-5 shadow-[0_8px_32px_rgba(0,0,0,0.5)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.7)] hover:-translate-y-1.5 transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] flex flex-col gap-4 overflow-hidden transform-gpu"
                                         >
+                                            {/* Ambient background aura glow that appears on hover */}
+                                            <div className="absolute -inset-px bg-gradient-to-b from-white/[0.08] to-transparent rounded-2xl opacity-100 group-hover:opacity-0 transition-opacity duration-500 pointer-events-none" />
+                                            <div className="absolute -inset-px bg-gradient-to-b from-orange-500/10 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
                                             <div className="flex items-start justify-between gap-4">
                                                 <div>
                                                     <span className="text-[10px] text-[#f56e4e] font-mono tracking-widest uppercase flex items-center gap-1 font-semibold">
