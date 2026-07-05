@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { supabaseAdmin } from '@/utils/supabase/admin';
+import { getCachedTable, getCachedMenuItems } from '@/utils/supabase/cachedQueries';
 import CartList from './CartList';
 import CallWaiterButton from '@/components/CallWaiterButton';
 
@@ -14,14 +15,13 @@ interface PageProps {
 export default async function CartPage({ params }: PageProps) {
   const { table_number } = await params;
 
-  // 1. Fetch table details where table_number matches the URL parameter
-  const { data: table, error: tableError } = await supabaseAdmin
-    .from('tables')
-    .select('id')
-    .eq('table_number', table_number)
-    .maybeSingle();
+  // 1. Parallelize table and menu items fetches using cached queries
+  const [table, dbItems] = await Promise.all([
+    getCachedTable(table_number),
+    getCachedMenuItems()
+  ]);
 
-  if (tableError || !table) {
+  if (!table) {
     redirect(`/t/${table_number}`);
   }
 
@@ -48,13 +48,8 @@ export default async function CartPage({ params }: PageProps) {
     console.error('Error fetching cart items:', cartError);
   }
 
-  // 4. Fetch menu items strictly from database
-  const { data: dbItems, error: dbError } = await supabaseAdmin
-    .from('menu_items')
-    .select('*');
-
-  if (dbError || !dbItems || dbItems.length === 0) {
-    console.error('Error fetching menu items:', dbError);
+  if (!dbItems || dbItems.length === 0) {
+    console.error('No menu items available or error fetching menu items');
     // If database fails, redirect or handle empty menu items array safely
   }
 
@@ -72,19 +67,23 @@ export default async function CartPage({ params }: PageProps) {
     chef: dbItem.chef,
     chefEmail: dbItem.chef_email,
     chefAvatar: dbItem.chef_avatar,
+    rating: dbItem.rating !== undefined ? dbItem.rating : null,
+    reviewsCount: dbItem.reviews_count !== undefined ? dbItem.reviews_count : null,
   }));
 
   return (
-    <div className="flex-grow bg-[#061E29] text-white flex flex-col antialiased relative overflow-hidden">
+    <div className="flex-grow bg-[#0B0D12] text-white flex flex-col antialiased relative overflow-hidden">
       {/* Background Decorative Glows */}
-      <div className="absolute top-[-80px] left-[-80px] w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-[-80px] right-[-80px] w-80 h-80 rounded-full bg-primary/5 blur-[100px] pointer-events-none" />
+      <div className="absolute top-[-80px] left-[-80px] w-80 h-80 rounded-full bg-[#FF5A26]/5 blur-[100px] pointer-events-none" />
+      <div className="absolute bottom-[-80px] right-[-80px] w-80 h-80 rounded-full bg-[#FF5A26]/5 blur-[100px] pointer-events-none" />
 
       {/* 1. Header (padded to clear notch) */}
-      <header className="sticky top-0 z-45 w-full bg-[#061E29]/80 backdrop-blur-md border-b border-white/10 px-4 pt-8 pb-4 transition-all animate-fade-in shrink-0">
+      <header className="sticky top-0 z-45 w-full bg-[#0B0D12]/80 backdrop-blur-md border-b border-white/5 px-4 pt-8 pb-4 transition-all animate-fade-in shrink-0">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <Link
             href={`/t/${table_number}/menu`}
+            prefetch={true}
+            replace={false}
             className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer shadow-md select-none group"
           >
             <svg
@@ -99,7 +98,7 @@ export default async function CartPage({ params }: PageProps) {
             </svg>
           </Link>
           
-          <h1 className="text-lg font-syne font-black tracking-wide text-white select-none">
+          <h1 className="text-lg font-sans font-semibold tracking-tight text-white select-none">
             Cart
           </h1>
 
@@ -108,15 +107,14 @@ export default async function CartPage({ params }: PageProps) {
       </header>
 
       {/* 2. Content Body (Scrollable independently) */}
-      <main className="flex-grow overflow-y-auto scrollbar-none max-w-md mx-auto w-full px-4 pt-6 pb-6 relative z-10 flex flex-col">
-        <h1 className="text-4xl font-serif font-bold tracking-tight mb-6 flex items-baseline gap-2 animate-slide-in-left">
-          <span>Your Cart</span>
-        </h1>
+      <main className="flex-grow overflow-y-auto scrollbar-none max-w-md mx-auto w-full px-4 pt-6 pb-32 relative z-10 flex flex-col">
 
         <CartList
           initialCartItems={cartItems || []}
           menuItems={menuItems}
           sessionId={activeSession.id}
+          tableNumber={table_number}
+          allMenuItems={menuItems}
         />
       </main>
     </div>

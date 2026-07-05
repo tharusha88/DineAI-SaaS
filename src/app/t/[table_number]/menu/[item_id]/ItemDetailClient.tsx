@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useTransition, useEffect, useMemo, ViewTransition } from 'react';
+import React, { useState, useTransition, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ViewTransition } from 'react';
+import { motion } from 'framer-motion';
 import {
   ChevronLeft,
   ShoppingCart,
@@ -13,13 +15,26 @@ import {
   Minus,
   Plus,
   ArrowRight,
-  UtensilsCrossed,
   Send,
 } from 'lucide-react';
 import { addToCart } from '@/app/actions/cartActions';
 import { getMenuItemReviews, submitMenuItemReview } from '@/app/actions/reviewActions';
 import { supabase } from '@/utils/supabase/client';
 import CallWaiterButton from '@/components/CallWaiterButton';
+import dynamic from 'next/dynamic';
+
+const AIRecommendations = dynamic(() => import('@/components/AIRecommendations'), {
+  ssr: false,
+  loading: () => (
+    <div className="mt-8">
+      <div className="flex gap-3 overflow-hidden px-5">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="shrink-0 w-[148px] h-[216px] rounded-2xl bg-[#15171E] border border-white/5 animate-pulse" />
+        ))}
+      </div>
+    </div>
+  )
+});
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 interface CartItem {
@@ -66,17 +81,26 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
 
   // ── Reviews state ──────────────────────────────────────────────────────────
-  const [reviewsList, setReviewsList] = useState<any[]>([]);
+  interface Review {
+    id: string;
+    item_id: string;
+    reviewer_name: string;
+    rating: number;
+    comment?: string;
+    created_at: string;
+  }
+  const [reviewsList, setReviewsList] = useState<Review[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(true);
   const [localRating, setLocalRating] = useState<string>('');
   const [localReviewsCount, setLocalReviewsCount] = useState<number>(0);
   const [ratingInput, setRatingInput] = useState(5);
   const [hoveredStar, setHoveredStar] = useState<number | null>(null);
   const [commentInput, setCommentInput] = useState('');
-  const [reviewerNameInput, setReviewerNameInput] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+
+  // framer-motion handles all entrance animations declaratively — no manual state needed
 
   // Apply premium dark theme
   useEffect(() => {
@@ -117,20 +141,35 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
     return cartItems.filter((c) => c.status === 'added').reduce((sum, c) => sum + c.quantity, 0);
   }, [cartItems]);
 
-  // ── Reviews loading ────────────────────────────────────────────────────────
+  // ── Reviewer name pre-fill from localStorage ──
+  const [reviewerNameInput, setReviewerNameInput] = useState<string>('');
+
   useEffect(() => {
-    if (item.rating !== undefined && item.rating !== null) setLocalRating(Number(item.rating).toFixed(1));
-    if (item.reviewsCount !== undefined && item.reviewsCount !== null) setLocalReviewsCount(item.reviewsCount);
-  }, [item]);
+    if (typeof window !== 'undefined') {
+      const savedName = localStorage.getItem('dineai_guest_nickname');
+      if (savedName) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setReviewerNameInput(savedName);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     async function loadReviews() {
+      // Seed from server props immediately so UI shows real values before DB response
+      if (item.rating !== undefined && item.rating !== null) {
+        setLocalRating(Number(item.rating).toFixed(1));
+      }
+      if (item.reviewsCount !== undefined && item.reviewsCount !== null) {
+        setLocalReviewsCount(item.reviewsCount);
+      }
+
       setLoadingReviews(true);
       const res = await getMenuItemReviews(item.id);
       if (res.success && res.reviews) {
         setReviewsList(res.reviews);
         if (res.reviews.length > 0) {
-          const totalRating = res.reviews.reduce((sum, r) => sum + r.rating, 0);
+          const totalRating = res.reviews.reduce((sum: number, r: Review) => sum + r.rating, 0);
           setLocalRating((totalRating / res.reviews.length).toFixed(1));
           setLocalReviewsCount(res.reviews.length);
         } else if (item.rating === undefined || item.rating === null) {
@@ -141,12 +180,8 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
       setLoadingReviews(false);
     }
     loadReviews();
-  }, [item.id, item.rating]);
-
-  useEffect(() => {
-    const savedName = localStorage.getItem('dineai_guest_nickname');
-    if (savedName) setReviewerNameInput(savedName);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id]);
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,21 +219,28 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
     return { rating: ((charSum % 5) * 0.1 + 4.5).toFixed(1), reviews: Math.floor((charSum * 7) % 400 + 80) };
   }, [item, localRating, localReviewsCount]);
 
-  // ── Cart action ────────────────────────────────────────────────────────────
+  // ── Cart action (Optimistic & Background Sync) ─────────────────────────────
   const handleAction = (type: 'add' | 'order') => {
     setError(null);
     const guestToken = localStorage.getItem('dineai_guest_token');
     if (!guestToken) { setError('Session expired. Please join the table again.'); return; }
-    startTransition(async () => {
-      const result = await addToCart({ sessionId, guestToken, itemId: item.id, quantity });
-      if (result.success) {
-        if (type === 'order') router.push(`/t/${tableNumber}/cart`);
-        else router.push(`/t/${tableNumber}/menu`);
-      } else {
-        setError(result.error || 'Failed to add item to cart.');
-      }
+    
+    // 1. Instant Navigation & Optimistic UI Update
+    if (type === 'order') {
+      router.push(`/t/${tableNumber}/cart`);
+    } else {
+      router.push(`/t/${tableNumber}/menu`, {
+        transitionTypes: ['nav-back'],
+      });
+    }
+
+    // 2. Background Sync (Fire and Forget)
+    addToCart({ sessionId, guestToken, itemId: item.id, quantity }).catch(err => {
+      console.error('Failed to background sync cart item:', err);
     });
   };
+
+  // ── Back navigation removed in favor of native Link prefetching ──────────
 
   // ── Meta tags ─────────────────────────────────────────────────────────────
   const metaTags = [
@@ -207,10 +249,32 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
     { label: item.time || '25 min', icon: <Clock size={13} /> },
   ];
 
+  // ── Framer Motion animation variants ──────────────────────────────────────
+  const pageVariants = {
+    initial: { opacity: 0, y: 30 },
+    animate: { opacity: 1, y: 0 },
+  } as const;
+
+  const heroVariants = {
+    initial: { opacity: 0, scale: 0.95 },
+    animate: { opacity: 1, scale: 1 },
+  } as const;
+
+  const contentVariants = {
+    initial: { opacity: 0, y: 16 },
+    animate: { opacity: 1, y: 0 },
+  } as const;
+
+  const EASE_PREMIUM = [0.22, 1, 0.36, 1] as const;
+
   return (
-    <div
+    <motion.div
       className="flex-grow min-h-full flex flex-col antialiased overflow-hidden relative"
       style={{ background: '#0B0D12' }}
+      variants={pageVariants}
+      initial="initial"
+      animate="animate"
+      transition={{ duration: 0.5, ease: EASE_PREMIUM }}
     >
       {/* ── Ambient glows ─────────────────────────────────────────────── */}
       <div
@@ -219,17 +283,13 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
       />
 
       {/* ── TOP NAV — transparent, floats over hero ───────────────────── */}
-      <header className="absolute top-0 left-0 right-0 z-30 px-5 pt-10 pb-4 flex items-center justify-between">
+      <header
+        className="absolute top-0 left-0 right-0 z-30 px-5 pt-10 pb-4 flex items-center justify-between"
+        style={{ viewTransitionName: 'detail-header' }}
+      >
         <Link
           href={`/t/${tableNumber}/menu`}
-          onClick={(e) => {
-            e.preventDefault();
-            if (typeof window !== 'undefined' && window.history.length > 1) {
-              router.back();
-            } else {
-              router.push(`/t/${tableNumber}/menu`);
-            }
-          }}
+          prefetch={true}
           className="w-10 h-10 rounded-2xl flex items-center justify-center text-white transition-all cursor-pointer hover:scale-105 active:scale-95 hover:bg-white/10"
           style={{
             background: 'rgba(0,0,0,0.45)',
@@ -266,15 +326,26 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
         </div>
       </header>
 
-      {/* ── HERO IMAGE — top ~42% of screen ──────────────────────────── */}
-      <div className="relative w-full shrink-0 select-none overflow-hidden" style={{ height: '42vh' }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={item.imageUrl}
-          alt={item.name}
-          className="w-full h-full object-cover"
-          style={{ filter: 'brightness(0.88) saturate(1.1)' }}
-        />
+      {/* ── HERO IMAGE — Framer Motion scale-in + shared element morph ────── */}
+      <motion.div
+        className="relative w-full shrink-0 select-none"
+        style={{ height: '42vh' }}
+        variants={heroVariants}
+        initial="initial"
+        animate="animate"
+        transition={{ duration: 0.6, delay: 0.1, ease: 'easeOut' }}
+      >
+        <ViewTransition name={`item-img-${item.id}`} share="morph">
+          <div className="w-full h-full overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={item.imageUrl}
+              alt={item.name}
+              className="w-full h-full object-cover"
+              style={{ filter: 'brightness(0.88) saturate(1.1)' }}
+            />
+          </div>
+        </ViewTransition>
 
         {/* Bottom fade — image bleeds into content sheet */}
         <div
@@ -291,15 +362,36 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
             background: 'radial-gradient(ellipse at 50% 80%, rgba(255,90,38,0.08) 0%, transparent 65%)',
           }}
         />
-      </div>
 
-      {/* ── CONTENT SHEET — overlaps hero with rounded top ───────────── */}
-      <main
+        {/* Popular badge */}
+        {item.popular && (
+          <div className="absolute top-16 left-5 z-20">
+            <span
+              className="text-[8px] font-sans font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full flex items-center gap-1"
+              style={{
+                background: 'rgba(255,90,38,0.18)',
+                backdropFilter: 'blur(8px)',
+                border: '1px solid rgba(255,90,38,0.30)',
+                color: '#FF7A50',
+              }}
+            >
+              <Flame size={8} /> Popular
+            </span>
+          </div>
+        )}
+      </motion.div>
+
+      {/* ── CONTENT SHEET — framer-motion fade-in, staggered after hero ─── */}
+      <motion.main
         className="flex-grow relative -mt-8 z-10 flex flex-col gap-5 overflow-y-auto scrollbar-none pb-36"
         style={{
           borderRadius: '2.5rem 2.5rem 0 0',
           background: '#0B0D12',
         }}
+        variants={contentVariants}
+        initial="initial"
+        animate="animate"
+        transition={{ duration: 0.5, delay: 0.2, ease: EASE_PREMIUM }}
       >
         {/* Subtle top drag handle indicator */}
         <div className="flex justify-center pt-3 pb-1 shrink-0">
@@ -309,10 +401,10 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
           />
         </div>
 
-        {/* ── GLASSMORPHIC INFO CARD — overlaps the hero/sheet boundary ── */}
+        {/* ── GLASSMORPHIC INFO CARD ── */}
         <div className="px-5">
           <div
-            className="w-full rounded-[24px] p-5 flex items-start gap-4 animate-float-in relative overflow-hidden"
+            className="w-full rounded-[24px] p-5 flex items-start gap-4 relative overflow-hidden"
             style={{
               background: 'linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%)',
               border: '1px solid rgba(255,255,255,0.10)',
@@ -341,9 +433,9 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
 
             {/* Right: name, price, rating, chef */}
             <div className="flex-grow min-w-0 flex flex-col gap-1.5">
-              <h2 className="font-sans font-semibold text-white/95 text-[19px] leading-tight tracking-tight">
+              <h1 className="font-sans font-semibold text-white/95 text-[19px] leading-tight tracking-tight">
                 {item.name}
-              </h2>
+              </h1>
 
               <div className="flex items-center gap-2.5 flex-wrap">
                 {/* Price */}
@@ -389,10 +481,10 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
         </div>
 
         {/* ── DESCRIPTION ─────────────────────────────────────────────── */}
-        <div className="px-5 space-y-2 animate-slide-up delay-100">
-          <h3 className="font-sans font-semibold text-[15px] text-white/90 tracking-tight">
+        <div className="px-5 space-y-2">
+          <h2 className="font-sans font-semibold text-[15px] text-white/90 tracking-tight">
             About this dish
-          </h3>
+          </h2>
           <p className="text-[13px] text-white/50 leading-[1.8] font-sans font-normal">
             {isExpanded ? item.description : `${item.description.slice(0, 140)}...`}
             {item.description.length > 140 && (
@@ -409,7 +501,7 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
         </div>
 
         {/* ── META TAGS ────────────────────────────────────────────────── */}
-        <div className="px-5 flex gap-2 flex-wrap animate-slide-up delay-200">
+        <div className="px-5 flex gap-2 flex-wrap">
           {metaTags.map(({ label, icon }) => (
             <div
               key={label}
@@ -426,8 +518,85 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
           ))}
         </div>
 
+        {/* ── AI SMART PAIRINGS — self-fetches menu data on client ───────── */}
+        <AIRecommendations
+          currentItem={item}
+          cartItems={cartItems}
+          sessionId={sessionId}
+          tableNumber={tableNumber}
+        />
+
+        {/* ── ACTION BAR (Order Now / Add to Cart) ───────────────────────── */}
+        <div className="px-5 w-full pt-3 pb-2">
+          {error && (
+            <div
+              className="mb-3 p-2.5 rounded-xl text-xs font-semibold text-center font-sans"
+              style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.20)', color: '#fca5a5' }}
+            >
+              {error}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2 w-full">
+            {/* ── Quantity selector ─────────────────────────────── */}
+            <div
+              className="flex items-center rounded-full shrink-0"
+              style={{
+                background: '#15171E',
+                border: '1px solid rgba(255,255,255,0.10)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                disabled={quantity <= 1}
+                className="w-9 h-9 rounded-full flex items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer disabled:opacity-35 focus:outline-none"
+              >
+                <Minus size={13} strokeWidth={2.5} />
+              </button>
+              <span className="w-5 text-center text-[13px] font-semibold text-white/90 select-none">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => q + 1)}
+                className="w-9 h-9 rounded-full flex items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer focus:outline-none"
+              >
+                <Plus size={13} strokeWidth={2.5} />
+              </button>
+            </div>
+
+            {/* ── Add to Cart ────────────────────────────────────── */}
+            <button
+              type="button"
+              onClick={() => handleAction('add')}
+              className="flex-1 h-9 px-3 whitespace-nowrap flex items-center justify-center text-white/80 font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer focus:outline-none"
+              style={{
+                background: 'rgba(255,255,255,0.06)',
+                backdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255,255,255,0.12)',
+              }}
+            >
+              Add to Cart
+            </button>
+
+            {/* ── Order Now ──────────────────────────────────────── */}
+            <button
+              type="button"
+              onClick={() => handleAction('order')}
+              className="flex-[1.2] h-9 px-3 whitespace-nowrap flex items-center justify-center gap-1.5 text-white font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer focus:outline-none hover:brightness-110"
+              style={{
+                background: '#FF5A26',
+                boxShadow: '0 0 24px rgba(255,90,38,0.35), 0 4px 16px rgba(255,90,38,0.20)',
+              }}
+            >
+              <><span>Order Now</span><ArrowRight size={14} strokeWidth={2.5} /></>
+            </button>
+          </div>
+        </div>
+
         {/* ── REVIEWS SECTION ──────────────────────────────────────────── */}
-        <div className="px-5 space-y-4 animate-slide-up delay-300">
+        <div className="px-5 space-y-4">
           <div
             className="flex items-center justify-between pb-3"
             style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}
@@ -602,93 +771,8 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
             )}
           </div>
         </div>
-      </main>
-
-      {/* ── BOTTOM ACTION BAR ────────────────────────────────────────── */}
-      <footer
-        className="fixed bottom-0 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:max-w-md z-20 px-5 pt-4 pb-8"
-        style={{
-          background: 'rgba(11,13,18,0.90)',
-          backdropFilter: 'blur(28px)',
-          WebkitBackdropFilter: 'blur(28px)',
-          borderTop: '1px solid rgba(255,255,255,0.07)',
-          boxShadow: '0 -16px 48px rgba(0,0,0,0.55)',
-        }}
-      >
-        {error && (
-          <div
-            className="mb-3 p-2.5 rounded-xl text-xs font-semibold text-center font-sans"
-            style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.20)', color: '#fca5a5' }}
-          >
-            {error}
-          </div>
-        )}
-
-        <div className="flex items-center gap-3 w-full">
-          {/* ── Quantity selector (pill-shaped) ────────────────────────── */}
-          <div
-            className="flex items-center rounded-full shrink-0"
-            style={{
-              background: '#15171E',
-              border: '1px solid rgba(255,255,255,0.10)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              disabled={quantity <= 1}
-              className="w-11 h-11 rounded-full flex items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer disabled:opacity-35 focus:outline-none"
-            >
-              <Minus size={14} strokeWidth={2.5} />
-            </button>
-            <span className="w-7 text-center text-[14px] font-semibold text-white/90 select-none">
-              {quantity}
-            </span>
-            <button
-              type="button"
-              onClick={() => setQuantity((q) => q + 1)}
-              className="w-11 h-11 rounded-full flex items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer focus:outline-none"
-            >
-              <Plus size={14} strokeWidth={2.5} />
-            </button>
-          </div>
-
-          {/* ── Add to Cart — glass secondary ─────────────────────────── */}
-          <button
-            type="button"
-            onClick={() => handleAction('add')}
-            disabled={isPending}
-            className="flex-1 h-[52px] flex items-center justify-center text-white/80 font-semibold rounded-full text-xs uppercase tracking-wider transition-all active:scale-[0.97] cursor-pointer disabled:opacity-60 focus:outline-none"
-            style={{
-              background: 'rgba(255,255,255,0.06)',
-              backdropFilter: 'blur(12px)',
-              border: '1px solid rgba(255,255,255,0.12)',
-            }}
-          >
-            {isPending
-              ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              : 'Add to Cart'
-            }
-          </button>
-
-          {/* ── Order Now — glowing orange primary ────────────────────── */}
-          <button
-            type="button"
-            onClick={() => handleAction('order')}
-            disabled={isPending}
-            className="flex-[1.5] h-[52px] flex items-center justify-center gap-2 text-white font-semibold rounded-full text-xs uppercase tracking-wider transition-all active:scale-[0.97] cursor-pointer disabled:opacity-60 focus:outline-none hover:brightness-110"
-            style={{
-              background: '#FF5A26',
-              boxShadow: '0 0 24px rgba(255,90,38,0.35), 0 4px 16px rgba(255,90,38,0.20)',
-            }}
-          >
-            {isPending
-              ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              : <><span>Order Now</span><ArrowRight size={14} strokeWidth={2.5} /></>
-            }
-          </button>
-        </div>
-      </footer>
-    </div>
+      </motion.main>
+    </motion.div>
   );
 }
+

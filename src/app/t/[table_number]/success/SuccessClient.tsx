@@ -241,16 +241,16 @@ export default function SuccessClient({
   const isPaid = paymentStatus === 'paid';
 
   return (
-    <div className="flex-grow bg-[#061E29] text-white flex flex-col antialiased relative overflow-y-auto overflow-x-hidden scrollbar-none pb-12 w-full h-full select-none">
+    <div className="flex-grow bg-[#0B0D12] text-white flex flex-col antialiased relative overflow-y-auto overflow-x-hidden scrollbar-none pb-12 w-full h-full select-none">
       {/* Background Decorative Glows */}
-      <div className="absolute top-[-80px] left-[-80px] w-80 h-80 rounded-full bg-primary/10 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-80px] right-[-80px] w-80 h-80 rounded-full bg-primary/5 blur-[120px] pointer-events-none" />
+      <div className="absolute top-[-80px] left-[-80px] w-80 h-80 rounded-full bg-[#FF5A26]/8 blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-[-80px] right-[-80px] w-80 h-80 rounded-full bg-[#FF5A26]/5 blur-[120px] pointer-events-none" />
 
       {/* Decorative vertical lines / grid styling */}
       <div className="absolute right-6 top-0 bottom-0 w-[1px] bg-white/5 pointer-events-none hidden md:block" />
 
       {/* Header Section */}
-      <header className="w-full bg-[#061E29]/60 backdrop-blur-md border-b border-white/5 sticky top-0 z-50 px-4 py-4 transition-all shrink-0">
+      <header className="w-full bg-[#0B0D12]/80 backdrop-blur-md border-b border-white/5 sticky top-0 z-50 px-4 py-4 transition-all shrink-0">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <Link
             href={`/t/${tableNumber}/menu`}
@@ -268,7 +268,7 @@ export default function SuccessClient({
             </svg>
           </Link>
           
-          <h1 className="text-lg font-syne font-black tracking-wide text-white select-none">
+          <h1 className="text-lg font-sans font-bold tracking-tight text-white select-none">
             Tracker
           </h1>
 
@@ -309,27 +309,27 @@ export default function SuccessClient({
         {/* Animated Checkmark and Success title */}
         <div className="text-center space-y-4 pt-4 animate-scale-up">
           <div className="flex justify-center">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-primary/10 text-primary border border-primary/20 relative shadow-[0_0_40px_rgba(184,58,27,0.25)] animate-bounce-check">
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-[#FF5A26]/10 text-[#FF5A26] border border-[#FF5A26]/20 relative shadow-[0_0_40px_rgba(255,90,38,0.2)] animate-bounce-check">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
                 strokeWidth={3}
                 stroke="currentColor"
-                className="w-10 h-10 text-primary"
+                className="w-10 h-10 text-[#FF5A26]"
               >
                 <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
               </svg>
               {/* Outer pulsing ring */}
-              <div className="absolute inset-0 rounded-full border border-primary/40 animate-ping opacity-25 pointer-events-none" />
+              <div className="absolute inset-0 rounded-full border border-[#FF5A26]/30 animate-ping opacity-20 pointer-events-none" />
             </div>
           </div>
 
           <div className="space-y-2">
-            <div className="inline-flex px-3.5 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/25 text-[10px] font-black uppercase tracking-widest font-sans">
+            <div className="inline-flex px-3.5 py-1.5 rounded-full bg-[#FF5A26]/10 text-[#FF5A26] border border-[#FF5A26]/25 text-[10px] font-bold uppercase tracking-widest font-sans">
               Success
             </div>
-            <h1 className="text-3xl font-serif font-black tracking-tight text-white">
+            <h1 className="text-3xl font-sans font-extrabold tracking-tight text-white">
               Sent to Kitchen!
             </h1>
             <p className="text-xs text-neutral-400 max-w-[290px] mx-auto leading-relaxed font-sans font-medium">
@@ -339,9 +339,9 @@ export default function SuccessClient({
         </div>
 
         {/* Dynamic Stepper Section */}
-        <div className="bg-white/5 border border-white/10 rounded-3xl p-5 space-y-4 animate-slide-up delay-200">
+        <div className="bg-[#15171E] border border-white/5 rounded-3xl p-5 space-y-4 shadow-xl animate-slide-up delay-200">
           <div className="flex justify-between items-center pb-2 border-b border-white/5">
-            <h2 className="text-xs font-syne font-black uppercase tracking-widest text-primary">
+            <h2 className="text-sm font-sans font-bold uppercase tracking-widest text-white">
               Live Order Tracker
             </h2>
             <div className="flex items-center gap-1.5 bg-green-500/10 text-green-400 text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-green-500/20">
@@ -442,9 +442,9 @@ export default function SuccessClient({
                     </svg>
                   </div>
                 ) : paymentStatus === 'partial' ? (
-                  <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shadow-md shadow-primary/30 animate-pulse z-10">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3 h-3 animate-spin">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                  <div className="w-5 h-5 rounded-full bg-primary/20 border border-primary/40 text-primary flex items-center justify-center shadow-md shadow-primary/15 z-10 animate-pulse">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-3.5 h-3.5">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
                     </svg>
                   </div>
                 ) : (
@@ -475,20 +475,20 @@ export default function SuccessClient({
 
         {/* Digital Receipt Breakdown Card */}
         {itemsWithPricing.length > 0 && (
-          <div className="bg-white/[0.03] border border-white/10 rounded-3xl p-6 relative overflow-hidden animate-slide-up delay-300 shadow-xl">
+          <div className="bg-[#15171E] border border-white/5 rounded-3xl p-6 relative overflow-hidden animate-slide-up delay-300 shadow-xl">
             {/* Top Zig-zag / Decorative Border Effect */}
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary/20 via-transparent to-primary/20 pointer-events-none" />
 
             {/* Receipt Watermark header */}
             <div className="flex justify-between items-start mb-6">
               <div>
-                <h3 className="text-[10px] font-sans font-black uppercase tracking-widest text-primary">
+                <h3 className="text-[10px] font-sans font-bold uppercase tracking-widest text-[#FF5A26]">
                   GUEST RECEIPT
                 </h3>
                 <span className="text-[9px] text-neutral-400 font-medium">Session: {sessionId.substring(0, 8).toUpperCase()}</span>
               </div>
               <div className="text-right">
-                <span className="text-xs font-serif font-black text-white italic">{brandName}</span>
+                <span className="text-xs font-sans font-bold text-white">{brandName}</span>
               </div>
             </div>
 
@@ -526,7 +526,7 @@ export default function SuccessClient({
               </div>
               <div className="flex justify-between items-center pt-3 border-t border-white/5">
                 <span className="font-bold text-neutral-200">Amount Charged</span>
-                <span className="text-base font-black text-primary">${total.toFixed(2)}</span>
+                <span className="text-base font-black text-[#FF5A26]">${total.toFixed(2)}</span>
               </div>
             </div>
           </div>

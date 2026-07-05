@@ -41,7 +41,7 @@ export default function FloatingCartBar({ session_id, menuItems, tableNumber }: 
 
   useEffect(() => {
     const channel = supabase
-      .channel(`cart_items_realtime_${session_id}`)
+      .channel(`cart_items_realtime_${session_id}_${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cart_items', filter: `session_id=eq.${session_id}` },
         (payload) => {
           const { eventType, new: newRecord, old: oldRecord } = payload;
@@ -54,7 +54,11 @@ export default function FloatingCartBar({ session_id, menuItems, tableNumber }: 
           }
         }
       ).subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      setTimeout(() => {
+        supabase.removeChannel(channel);
+      }, 0);
+    };
   }, [session_id]);
 
   const totals = useMemo(() => {
@@ -80,7 +84,7 @@ export default function FloatingCartBar({ session_id, menuItems, tableNumber }: 
   return (
     /* ── Elevated Floating Pill ─────────────────────────────────────────── */
     <div
-      className="fixed bottom-0 left-0 right-0 md:left-1/2 md:-translate-x-1/2 md:max-w-md z-50 px-5 py-4 pb-8 animate-slide-up"
+      className="absolute bottom-0 left-0 right-0 w-full z-50 px-5 py-4 pb-8 animate-slide-up"
       style={{
         background: 'transparent',
         pointerEvents: 'none',

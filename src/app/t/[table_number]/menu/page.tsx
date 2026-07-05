@@ -1,6 +1,7 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
 import { supabaseAdmin } from '@/utils/supabase/admin';
+import { getCachedTable, getCachedMenuItems } from '@/utils/supabase/cachedQueries';
 import MenuClient from './MenuClient';
 import FloatingCartBar from '@/components/FloatingCartBar';
 
@@ -13,14 +14,13 @@ interface PageProps {
 export default async function MenuPage({ params }: PageProps) {
   const { table_number } = await params;
 
-  // 1. Fetch table details where table_number matches the URL parameter
-  const { data: table, error: tableError } = await supabaseAdmin
-    .from('tables')
-    .select('id')
-    .eq('table_number', table_number)
-    .maybeSingle();
+  // 1. Parallelize table and menu items fetches using cached queries
+  const [table, dbItems] = await Promise.all([
+    getCachedTable(table_number),
+    getCachedMenuItems()
+  ]);
 
-  if (tableError || !table) {
+  if (!table) {
     redirect(`/t/${table_number}`);
   }
 
@@ -37,13 +37,8 @@ export default async function MenuPage({ params }: PageProps) {
     redirect(`/t/${table_number}`);
   }
 
-  // 3. Fetch menu items strictly from database
-  const { data: dbItems, error: dbError } = await supabaseAdmin
-    .from('menu_items')
-    .select('*');
-
-  if (dbError || !dbItems || dbItems.length === 0) {
-    console.error('Error fetching menu items:', dbError);
+  if (!dbItems || dbItems.length === 0) {
+    console.error('No menu items available or error fetching menu items');
     // If database query failed or has no items, render empty state or redirect
     return (
       <div className="flex-grow bg-background text-text flex items-center justify-center p-6 text-center h-full">
@@ -72,6 +67,8 @@ export default async function MenuPage({ params }: PageProps) {
     chef: dbItem.chef,
     chefEmail: dbItem.chef_email,
     chefAvatar: dbItem.chef_avatar,
+    rating: dbItem.rating !== undefined ? dbItem.rating : null,
+    reviewsCount: dbItem.reviews_count !== undefined ? dbItem.reviews_count : null,
   }));
 
   return (
