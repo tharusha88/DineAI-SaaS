@@ -5,6 +5,8 @@ import { motion } from 'framer-motion';
 import { Sparkles, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { addToCart } from '@/app/actions/cartActions';
+import { supabase } from '@/utils/supabase/client';
+import useSWR from 'swr';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface MenuItem {
@@ -20,17 +22,17 @@ interface MenuItem {
 }
 
 interface CartItemData {
-  name: string;
-  category: string;
-  price: number;
-  [key: string]: unknown;
+  name?: string;
+  category?: string;
+  price?: number;
+  [key: string]: any;
 }
 
 interface AIRecommendationsProps {
   /** The item currently being viewed (detail page). Undefined on cart page. */
   currentItem?: MenuItem;
-  /** All menu items to draw pairings from. */
-  allMenuItems: MenuItem[];
+  /** All menu items — if not provided, component self-fetches from Supabase. */
+  allMenuItems?: MenuItem[];
   /** Current cart items to analyze flavor profiles */
   cartItems?: CartItemData[];
   sessionId: string;
@@ -53,7 +55,7 @@ interface MergedRecommendation extends MenuItem {
 // ─── Component ───────────────────────────────────────────────────────────────
 export default function AIRecommendations({
   currentItem,
-  allMenuItems,
+  allMenuItems: allMenuItemsProp = [],
   cartItems = [],
   sessionId,
   tableNumber,
@@ -63,79 +65,93 @@ export default function AIRecommendations({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  const [recommendations, setRecommendations] = useState<MergedRecommendation[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // ── Primitive Dependencies for Effect Guarding ─────────────────────────────
-  const currentItemDependency = currentItem?.id || '';
-  const menuDependency = allMenuItems.map(m => m.id).join(',');
-  const cartDependency = cartItems.map(c => c.name || c.id || c.item_id || '').join(',');
-  const excludeDependency = excludeIds.join(',');
-
-  // ── Data Fetching ──────────────────────────────────────────────────────────
+  // Self-fetch menu items if not provided by parent (i.e. server didn't pre-fetch)
+  const [allMenuItems, setAllMenuItems] = useState<MenuItem[]>(allMenuItemsProp);
   useEffect(() => {
-    // Fetch Guard: skip if no menu items exist OR if there is absolutely no context to base recommendations on
-    if (!menuDependency || (!cartDependency && !currentItemDependency)) {
-      Promise.resolve().then(() => setIsLoading(false));
+    if (allMenuItemsProp.length > 0) {
+      setAllMenuItems(allMenuItemsProp);
       return;
     }
-
-    async function fetchRecommendations() {
-      setIsLoading(true);
-      try {
-        // Build the cart context. If there is a current item, pretend it's in the cart
-        // so the AI considers it for pairing.
-        const effectiveCart = [...cartItems];
-        if (currentItem && !effectiveCart.some(c => c.name === currentItem.name)) {
-          effectiveCart.push({
-            name: currentItem.name,
-            category: currentItem.category,
-            price: currentItem.price,
-            description: currentItem.description,
-          });
+    supabase
+      .from('menu_items')
+      .select('id, name, price, category, description, image_url, popular, rating, reviews_count')
+      .then(({ data }) => {
+        if (data) {
+          setAllMenuItems(
+            data.map((m) => ({
+              id: m.id,
+              name: m.name,
+              price: Number(m.price),
+              category: m.category,
+              description: m.description,
+              imageUrl: m.image_url,
+              popular: m.popular,
+              rating: m.rating ?? null,
+              reviewsCount: m.reviews_count ?? null,
+            }))
+          );
         }
+      });
+  // Only runs once on mount — allMenuItemsProp won't change after SSR
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-        const excludedSet = new Set([...(currentItem ? [currentItem.id] : []), ...excludeIds]);
-        const availableMenu = allMenuItems.filter(m => !excludedSet.has(m.id));
+  // ── SWR Global Caching Strategy ────────────────────────────────────────────
+  // 1. Derive the cache key using the cart items IDs/names and current item.
+  // 2. We only fetch if the menu items are loaded AND we have either a currentItem or active cart items.
+  // 3. If the cart is empty and there's no current item, SWR key resolves to null (fetching disabled).
+  const cartKey = cartItems.map(c => c.id || c.item_id || c.name || '').join(',');
+  const cacheKey = (allMenuItems.length > 0 && (currentItem || cartItems.length > 0))
+    ? `ai-recommendations:${currentItem?.id || 'none'}:${cartKey}:${excludeIds.join(',')}`
+    : null;
 
-        const res = await fetch('/api/recommend', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            cartItems: effectiveCart,
-            menuData: availableMenu,
-          }),
-        });
-
-        if (!res.ok) throw new Error('API failed');
-
-        const data = await res.json();
-        
-        if (data.recommendations && Array.isArray(data.recommendations)) {
-          // Merge API output with local menu item details
-          const merged: MergedRecommendation[] = data.recommendations
-            .map((rec: RecommendationResponse) => {
-              const matchedItem = availableMenu.find(m => m.id === rec.itemId);
-              if (!matchedItem) return null;
-              return { ...matchedItem, reason: rec.reason };
-            })
-            .filter(Boolean) as MergedRecommendation[];
-            
-          setRecommendations(merged.slice(0, 6)); // Cap at 6 just in case
-        } else {
-          setRecommendations([]);
-        }
-      } catch (err) {
-        console.error('Failed to load AI recommendations', err);
-        setRecommendations([]);
-      } finally {
-        setIsLoading(false);
-      }
+  const fetcher = async () => {
+    // Build the cart context. If there is a current item, pretend it's in the cart
+    // so the AI considers it for pairing.
+    const effectiveCart = [...cartItems];
+    if (currentItem && !effectiveCart.some(c => c.name === currentItem.name)) {
+      effectiveCart.push({
+        name: currentItem.name,
+        category: currentItem.category,
+        price: currentItem.price,
+        description: currentItem.description,
+      });
     }
 
-    fetchRecommendations();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentItemDependency, menuDependency, cartDependency, excludeDependency]);
+    const excludedSet = new Set([...(currentItem ? [currentItem.id] : []), ...excludeIds]);
+    const availableMenu = allMenuItems.filter(m => !excludedSet.has(m.id));
+
+    const res = await fetch('/api/recommend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cartItems: effectiveCart,
+        menuData: availableMenu,
+      }),
+    });
+
+    if (!res.ok) throw new Error('AI Recommendations API failed');
+
+    const data = await res.json();
+    
+    if (data.recommendations && Array.isArray(data.recommendations)) {
+      // Merge API output with local menu item details
+      return data.recommendations
+        .map((rec: RecommendationResponse) => {
+          const matchedItem = availableMenu.find(m => m.id === rec.itemId);
+          if (!matchedItem) return null;
+          return { ...matchedItem, reason: rec.reason };
+        })
+        .filter(Boolean) as MergedRecommendation[];
+    }
+    return [];
+  };
+
+  const { data: recommendations = [], error, isLoading } = useSWR<MergedRecommendation[]>(cacheKey, fetcher, {
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    dedupingInterval: 600000, // Cache recommendation results for 10 minutes globally
+  });
 
   // ── Error/Empty State ──────────────────────────────────────────────────────
   if (!isLoading && recommendations.length === 0) return null;

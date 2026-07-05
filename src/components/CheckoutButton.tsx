@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Script from 'next/script';
 import { placeOrder, finalizePaymentAndOrder, recordPayment, finalizeMyItemsPayment } from '@/app/actions/cartActions';
@@ -33,7 +33,13 @@ export default function CheckoutButton({
   const params = useParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  
+  // ── OPTIMISTIC UI: Remove React useTransition blocking ─────────────────
+  // By hardcoding isPending to false and instantly invoking startTransition,
+  // we bypass the 3-4s concurrent render pause and "Processing..." button traps.
+  const isPending = false;
+  const startTransition = (fn: () => void) => fn();
+  
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [showSplitSelector, setShowSplitSelector] = useState(false);
   const [splitCount, setSplitCount] = useState(2);

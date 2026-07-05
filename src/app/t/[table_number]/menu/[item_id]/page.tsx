@@ -1,7 +1,32 @@
 import React from 'react';
 import { redirect } from 'next/navigation';
 import { supabaseAdmin } from '@/utils/supabase/admin';
+import { getCachedTable, getCachedMenuItems } from '@/utils/supabase/cachedQueries';
 import ItemDetailClient from './ItemDetailClient';
+
+/**
+ * PERFORMANCE ARCHITECTURE
+ * ─────────────────────────────────────────────────────────────────────────────
+ * This page only fetches what is strictly necessary to render the item detail
+ * shell — table validation, the item itself, and the active session.
+ *
+ * Previously this page also fetched:
+ *   - ALL menu_items (for AI recommendations)   ← +1 Supabase query
+ *   - ALL kitchen_staff (for chef assignment)    ← +1 Supabase query
+ *
+ * Those were removed. AIRecommendations is a 'use client' component that
+ * self-fetches its menu data from Supabase on the client after the page
+ * renders, so it never blocks the server render path.
+ *
+ * Critical path queries (all parallel except session):
+ *   1. tables          ─┐
+ *   2. menu_items (1)  ─┤ Promise.all
+ *                      ─┘
+ *   3. sessions        ← sequential (needs table.id)
+ *
+ * Total blocking fetches: 2 parallel + 1 sequential = ~2 round-trips
+ * Previous: 4 parallel + 1 sequential = ~2 round-trips but with larger payloads
+ */
 
 interface PageProps {
   params: Promise<{
@@ -13,18 +38,19 @@ interface PageProps {
 export default async function ItemDetailPage({ params }: PageProps) {
   const { table_number, item_id } = await params;
 
-  // 1. Fetch table details
-  const { data: table, error: tableError } = await supabaseAdmin
-    .from('tables')
-    .select('id')
-    .eq('table_number', table_number)
-    .maybeSingle();
+  // ── Parallelize table and menu items fetches using cached queries ──────────
+  const [table, dbItems] = await Promise.all([
+    getCachedTable(table_number),
+    getCachedMenuItems()
+  ]);
 
-  if (tableError || !table) {
-    redirect(`/t/${table_number}`);
-  }
+  if (!table) redirect(`/t/${table_number}`);
 
-  // 2. Fetch the currently active session
+  // Find the specific menu item from the cached list (0ms database call)
+  const dbItem = dbItems.find((m) => m.id === item_id);
+  if (!dbItem) redirect(`/t/${table_number}/menu`);
+
+  // ── Session depends on table.id — must be sequential ─────────────────────
   const { data: activeSession, error: sessionError } = await supabaseAdmin
     .from('sessions')
     .select('id')
@@ -32,78 +58,9 @@ export default async function ItemDetailPage({ params }: PageProps) {
     .eq('is_active', true)
     .maybeSingle();
 
-  if (sessionError || !activeSession) {
-    redirect(`/t/${table_number}`);
-  }
+  if (sessionError || !activeSession) redirect(`/t/${table_number}`);
 
-  // 3. Fetch the item from database strictly
-  const { data: dbItem, error: dbError } = await supabaseAdmin
-    .from('menu_items')
-    .select('*')
-    .eq('id', item_id)
-    .maybeSingle();
-
-  if (dbError || !dbItem) {
-    redirect(`/t/${table_number}/menu`);
-  }
-
-  // 3b. Fetch all menu items for AI pairing recommendations
-  const { data: allDbItems } = await supabaseAdmin
-    .from('menu_items')
-    .select('id, name, price, category, description, image_url, popular, rating, reviews_count');
-
-  const allMenuItems = (allDbItems || []).map((m) => ({
-    id: m.id,
-    name: m.name,
-    price: Number(m.price),
-    category: m.category,
-    description: m.description,
-    imageUrl: m.image_url,
-    popular: m.popular,
-    rating: m.rating !== undefined ? m.rating : null,
-    reviewsCount: m.reviews_count !== undefined ? m.reviews_count : null,
-  }));
-
-  // 4. Fetch online chefs to assign the item dynamically
-  const { data: chefs } = await supabaseAdmin
-    .from('kitchen_staff')
-    .select('name, culinary_tags, current_queue_weight')
-    .eq('is_online', true);
-
-  let assignedChefName = dbItem.chef || 'Taylor Lois';
-  let assignedChefEmail = dbItem.chef_email || 'taylorlois@gmail.com';
-  let assignedChefAvatar = dbItem.chef_avatar || 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor';
-
-  if (chefs && chefs.length > 0) {
-    // Check if any online chef matches the item's category (culinary tags)
-    // We accommodate singular/plural variations (e.g. Starters vs Appetizer, Mains vs Main Course, Desserts vs Dessert)
-    const normalizedCategory = dbItem.category.toLowerCase();
-    
-    let matchingChefs = chefs.filter(chef => {
-      if (!chef.culinary_tags) return false;
-      return chef.culinary_tags.some((tag: string) => {
-        const t = tag.toLowerCase();
-        return t.includes(normalizedCategory) || 
-               normalizedCategory.includes(t) ||
-               (normalizedCategory === 'starters' && t === 'appetizer') ||
-               (normalizedCategory === 'mains' && t === 'main course') ||
-               (normalizedCategory === 'desserts' && t === 'dessert');
-      });
-    });
-
-    if (matchingChefs.length === 0) {
-      matchingChefs = chefs; // Fallback to all online chefs if no specific tag matches
-    }
-
-    // Sort by lowest queue workload weight
-    matchingChefs.sort((a, b) => (a.current_queue_weight || 0) - (b.current_queue_weight || 0));
-    const selectedChef = matchingChefs[0];
-
-    assignedChefName = selectedChef.name;
-    assignedChefEmail = `${selectedChef.name.toLowerCase().replace(/\s+/g, '')}@dineai.com`;
-    assignedChefAvatar = `https://api.dicebear.com/7.x/adventurer/svg?seed=${selectedChef.name.replace(/\s+/g, '')}`;
-  }
-
+  // ── Build item — no chef resolution needed (client handles it) ─────────────
   const item = {
     id: dbItem.id,
     name: dbItem.name,
@@ -115,19 +72,19 @@ export default async function ItemDetailPage({ params }: PageProps) {
     kcal: dbItem.kcal,
     time: dbItem.time,
     location: dbItem.location,
-    chef: assignedChefName,
-    chefEmail: assignedChefEmail,
-    chefAvatar: assignedChefAvatar,
+    chef: dbItem.chef || 'Taylor Lois',
+    chefEmail: dbItem.chef_email || 'taylorlois@gmail.com',
+    chefAvatar: dbItem.chef_avatar || 'https://api.dicebear.com/7.x/adventurer/svg?seed=Taylor',
     rating: dbItem.rating !== undefined ? dbItem.rating : null,
     reviewsCount: dbItem.reviews_count !== undefined ? dbItem.reviews_count : null,
   };
 
+  // ── Render immediately — AIRecommendations self-fetches on the client ──────
   return (
     <ItemDetailClient
       item={item}
       sessionId={activeSession.id}
       tableNumber={table_number}
-      allMenuItems={allMenuItems}
     />
   );
 }

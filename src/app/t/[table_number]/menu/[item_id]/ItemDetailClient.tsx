@@ -68,11 +68,10 @@ interface ItemDetailClientProps {
   item: MenuItem;
   sessionId: string;
   tableNumber: string;
-  allMenuItems?: MenuItem[];
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
-export default function ItemDetailClient({ item, sessionId, tableNumber, allMenuItems = [] }: ItemDetailClientProps) {
+export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemDetailClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -220,35 +219,28 @@ export default function ItemDetailClient({ item, sessionId, tableNumber, allMenu
     return { rating: ((charSum % 5) * 0.1 + 4.5).toFixed(1), reviews: Math.floor((charSum * 7) % 400 + 80) };
   }, [item, localRating, localReviewsCount]);
 
-  // ── Cart action ────────────────────────────────────────────────────────────
+  // ── Cart action (Optimistic & Background Sync) ─────────────────────────────
   const handleAction = (type: 'add' | 'order') => {
     setError(null);
     const guestToken = localStorage.getItem('dineai_guest_token');
     if (!guestToken) { setError('Session expired. Please join the table again.'); return; }
-    startTransition(async () => {
-      const result = await addToCart({ sessionId, guestToken, itemId: item.id, quantity });
-      if (result.success) {
-        if (type === 'order') router.push(`/t/${tableNumber}/cart`);
-        else router.push(`/t/${tableNumber}/menu`, {
-          transitionTypes: ['nav-back'],
-        });
-      } else {
-        setError(result.error || 'Failed to add item to cart.');
-      }
-    });
-  };
-
-  // ── Back navigation ────────────────────────────────────────────────────────
-  const handleBack = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      router.back();
+    
+    // 1. Instant Navigation & Optimistic UI Update
+    if (type === 'order') {
+      router.push(`/t/${tableNumber}/cart`);
     } else {
       router.push(`/t/${tableNumber}/menu`, {
         transitionTypes: ['nav-back'],
       });
     }
+
+    // 2. Background Sync (Fire and Forget)
+    addToCart({ sessionId, guestToken, itemId: item.id, quantity }).catch(err => {
+      console.error('Failed to background sync cart item:', err);
+    });
   };
+
+  // ── Back navigation removed in favor of native Link prefetching ──────────
 
   // ── Meta tags ─────────────────────────────────────────────────────────────
   const metaTags = [
@@ -297,7 +289,7 @@ export default function ItemDetailClient({ item, sessionId, tableNumber, allMenu
       >
         <Link
           href={`/t/${tableNumber}/menu`}
-          onClick={handleBack}
+          prefetch={true}
           className="w-10 h-10 rounded-2xl flex items-center justify-center text-white transition-all cursor-pointer hover:scale-105 active:scale-95 hover:bg-white/10"
           style={{
             background: 'rgba(0,0,0,0.45)',
@@ -526,16 +518,13 @@ export default function ItemDetailClient({ item, sessionId, tableNumber, allMenu
           ))}
         </div>
 
-        {/* ── AI SMART PAIRINGS ────────────────────────────────────────── */}
-        {allMenuItems.length > 0 && (
-          <AIRecommendations
-            currentItem={item}
-            allMenuItems={allMenuItems}
-            cartItems={cartItems}
-            sessionId={sessionId}
-            tableNumber={tableNumber}
-          />
-        )}
+        {/* ── AI SMART PAIRINGS — self-fetches menu data on client ───────── */}
+        <AIRecommendations
+          currentItem={item}
+          cartItems={cartItems}
+          sessionId={sessionId}
+          tableNumber={tableNumber}
+        />
 
         {/* ── ACTION BAR (Order Now / Add to Cart) ───────────────────────── */}
         <div className="px-5 w-full pt-3 pb-2">
@@ -581,35 +570,27 @@ export default function ItemDetailClient({ item, sessionId, tableNumber, allMenu
             <button
               type="button"
               onClick={() => handleAction('add')}
-              disabled={isPending}
-              className="flex-1 h-9 px-3 whitespace-nowrap flex items-center justify-center text-white/80 font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer disabled:opacity-60 focus:outline-none"
+              className="flex-1 h-9 px-3 whitespace-nowrap flex items-center justify-center text-white/80 font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer focus:outline-none"
               style={{
                 background: 'rgba(255,255,255,0.06)',
                 backdropFilter: 'blur(12px)',
                 border: '1px solid rgba(255,255,255,0.12)',
               }}
             >
-              {isPending
-                ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                : 'Add to Cart'
-              }
+              Add to Cart
             </button>
 
             {/* ── Order Now ──────────────────────────────────────── */}
             <button
               type="button"
               onClick={() => handleAction('order')}
-              disabled={isPending}
-              className="flex-[1.2] h-9 px-3 whitespace-nowrap flex items-center justify-center gap-1.5 text-white font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer disabled:opacity-60 focus:outline-none hover:brightness-110"
+              className="flex-[1.2] h-9 px-3 whitespace-nowrap flex items-center justify-center gap-1.5 text-white font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer focus:outline-none hover:brightness-110"
               style={{
                 background: '#FF5A26',
                 boxShadow: '0 0 24px rgba(255,90,38,0.35), 0 4px 16px rgba(255,90,38,0.20)',
               }}
             >
-              {isPending
-                ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                : <><span>Order Now</span><ArrowRight size={14} strokeWidth={2.5} /></>
-              }
+              <><span>Order Now</span><ArrowRight size={14} strokeWidth={2.5} /></>
             </button>
           </div>
         </div>

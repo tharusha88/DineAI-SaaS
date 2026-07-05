@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useTransition } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { updateCartItemQuantity } from '@/app/actions/cartActions';
 import { supabase } from '@/utils/supabase/client';
@@ -63,12 +63,16 @@ interface CartListProps {
 export default function CartList({ initialCartItems, menuItems, sessionId, tableNumber, allMenuItems = [] }: CartListProps) {
   const [cartItems, setCartItems] = useState<CartItem[]>(initialCartItems);
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [isPending, startTransition] = useTransition();
+  
+  // ── OPTIMISTIC UI: Remove React useTransition blocking ─────────────────
+  // Hardcoding isPending to false allows rapid +/- clicks without UI freezing.
+  const isPending = false;
+  const startTransition = (fn: () => void) => fn();
 
   // 1. Subscribe to Supabase Realtime changes on cart_items for this session
   useEffect(() => {
     const channel = supabase
-      .channel(`cart_items_page_${sessionId}`)
+      .channel(`cart_items_page_${sessionId}_${Math.random().toString(36).slice(2)}`)
       .on(
         'postgres_changes',
         {
@@ -101,7 +105,9 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      setTimeout(() => {
+        supabase.removeChannel(channel);
+      }, 0);
     };
   }, [sessionId]);
 
@@ -119,7 +125,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
     fetchPayments();
 
     const channel = supabase
-      .channel(`cart_payments_page_${sessionId}`)
+      .channel(`cart_payments_page_${sessionId}_${Math.random().toString(36).slice(2)}`)
       .on(
         'postgres_changes',
         {
@@ -138,7 +144,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
             });
           } else if (eventType === 'UPDATE') {
             setPayments((prev) =>
-              prev.map((p) => (p.id === newRecord.id ? newRecord : p))
+              prev.map((p) => (p.id === newRecord.id ? (newRecord as any) : p))
             );
           } else if (eventType === 'DELETE') {
             const deletedId = oldRecord?.id;
@@ -149,7 +155,9 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      setTimeout(() => {
+        supabase.removeChannel(channel);
+      }, 0);
     };
   }, [sessionId]);
 
@@ -189,7 +197,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
   // 4. Subscribe to guests updates to keep count in sync
   useEffect(() => {
     const channel = supabase
-      .channel(`cart_guests_${sessionId}`)
+      .channel(`cart_guests_${sessionId}_${Math.random().toString(36).slice(2)}`)
       .on(
         'postgres_changes',
         {
@@ -214,7 +222,9 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      setTimeout(() => {
+        supabase.removeChannel(channel);
+      }, 0);
     };
   }, [sessionId]);
 
@@ -350,7 +360,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
           Select delicious items from our culinary menu to place an order.
         </p>
         <Link
-          href={`/t/${table_number}/menu`}
+          href={`/t/${tableNumber}/menu`}
           className="mt-6 inline-flex bg-[#FF5500] hover:bg-[#FF6611] text-white text-xs font-black uppercase tracking-widest px-6 py-3.5 rounded-full transition-all active:scale-95 shadow-md shadow-[#FF5500]/10"
         >
           Browse Menu

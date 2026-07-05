@@ -203,14 +203,7 @@ export default function ItemClient({ item, sessionId, tableNumber }: ItemClientP
       <header className="absolute top-0 left-0 right-0 z-30 px-5 pt-10 pb-4 flex items-center justify-between">
         <Link
           href={`/t/${tableNumber}/menu`}
-          onClick={(e) => {
-            e.preventDefault();
-            if (typeof window !== 'undefined' && window.history.length > 1) {
-              router.back();
-            } else {
-              router.push(`/t/${tableNumber}/menu`);
-            }
-          }}
+          prefetch={true}
           className="w-10 h-10 rounded-2xl flex items-center justify-center text-white transition-all cursor-pointer hover:scale-105 active:scale-95 hover:bg-white/10"
           style={{
             background: 'rgba(0,0,0,0.45)',
