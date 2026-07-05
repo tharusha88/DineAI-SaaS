@@ -1,9 +1,7 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ViewTransition } from 'react';
 import {
   ShoppingCart,
   Flame,
@@ -64,7 +62,6 @@ interface MenuClientProps {
 
 // ─── Main Menu Component ─────────────────────────────────────────────────────
 export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuClientProps) {
-  const router = useRouter();
   const [selectedCategory, setSelectedCategory] = useState('Popular');
   const [cartItems, setCartItems] = useState<any[]>([]);
 
@@ -89,7 +86,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
   // Realtime cart sync
   useEffect(() => {
     const channel = supabase
-      .channel(`menu_cart_items_${sessionId}`)
+      .channel(`menu_cart_items_${sessionId}_${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'cart_items',
         filter: `session_id=eq.${sessionId}`,
@@ -102,8 +99,13 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
         } else if (eventType === 'DELETE') {
           setCartItems((prev) => prev.filter((i) => i.id !== oldRecord.id));
         }
-      }).subscribe();
-    return () => { supabase.removeChannel(channel); };
+      })
+      .subscribe();
+    return () => {
+      setTimeout(() => {
+        supabase.removeChannel(channel);
+      }, 0);
+    };
   }, [sessionId]);
 
   // Cart count (unpaid)
@@ -124,12 +126,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
     );
   }, [selectedCategory, menuItems]);
 
-  // Navigate to item detail page with hero transition
-  const handleItemClick = useCallback((item: MenuItem) => {
-    router.push(`/t/${tableNumber}/menu/${item.id}`, {
-      transitionTypes: ['nav-forward'],
-    });
-  }, [router, tableNumber]);
+
 
   return (
     <div
@@ -197,9 +194,8 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-[11px] font-sans font-semibold whitespace-nowrap transition-all duration-300 cursor-pointer shrink-0 animate-slide-in-left`}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-full text-[11px] font-sans font-semibold whitespace-nowrap transition-all duration-300 cursor-pointer shrink-0"
                   style={{
-                    animationDelay: `${idx * 50}ms`,
                     background: isActive
                       ? 'rgba(255,90,38,0.12)'
                       : 'rgba(255,255,255,0.04)',
@@ -257,25 +253,23 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                 : Math.floor((item.name.split('').reduce((acc: number, char: string) => acc + char.charCodeAt(0), 0) * 7) % 400 + 80);
 
               return (
-                <button
+                // Native Next.js Link — prefetch is on by default for in-viewport links.
+                // No JS interception, no router.push, no AnimatePresence blocking.
+                <Link
                   key={item.id}
-                  onClick={() => handleItemClick(item)}
-                  className={`relative w-full rounded-3xl overflow-hidden cursor-pointer group block transition-all duration-300 active:scale-[0.97] ${animClass} text-left`}
+                  href={`/t/${tableNumber}/menu/${item.id}`}
+                  prefetch={true}
+                  className="relative w-full rounded-3xl overflow-hidden cursor-pointer group block transition-all duration-300 active:scale-[0.97]"
                   style={{
                     aspectRatio: '4 / 3.2',
-                    animationDelay: `${index * 90}ms`,
                     background: '#15171E',
                     border: '1px solid rgba(255,255,255,0.07)',
                     boxShadow: '0 8px 40px rgba(0,0,0,0.45), 0 2px 8px rgba(0,0,0,0.3)',
                   }}
                 >
-                  {/* Full-bleed food image — wrapped in ViewTransition for hero morph */}
-                  <div className="absolute inset-0 block z-0 overflow-hidden">
-                    <ViewTransition name={`item-img-${item.id}`} share="morph">
-                      <div className="w-full h-full">
-                        <MenuImage src={item.imageUrl} alt={item.name} />
-                      </div>
-                    </ViewTransition>
+                  {/* Full-bleed food image */}
+                  <div className="absolute inset-0 z-0 overflow-hidden">
+                    <MenuImage src={item.imageUrl} alt={item.name} />
                   </div>
 
                   {/* Subtle glow */}
@@ -310,8 +304,6 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                     </div>
                   </div>
 
-
-
                   {/* Bottom tray */}
                   <div
                     className="absolute bottom-0 left-0 right-0 z-20 p-3.5 flex items-end justify-between gap-3"
@@ -339,7 +331,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                       <ChevronRight size={14} className="text-white" strokeWidth={2.5} />
                     </div>
                   </div>
-                </button>
+                </Link>
               );
             })
           ) : (

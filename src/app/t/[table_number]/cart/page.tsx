@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { supabaseAdmin } from '@/utils/supabase/admin';
+import { getCachedTable, getCachedMenuItems } from '@/utils/supabase/cachedQueries';
 import CartList from './CartList';
 import CallWaiterButton from '@/components/CallWaiterButton';
 
@@ -14,14 +15,13 @@ interface PageProps {
 export default async function CartPage({ params }: PageProps) {
   const { table_number } = await params;
 
-  // 1. Fetch table details where table_number matches the URL parameter
-  const { data: table, error: tableError } = await supabaseAdmin
-    .from('tables')
-    .select('id')
-    .eq('table_number', table_number)
-    .maybeSingle();
+  // 1. Parallelize table and menu items fetches using cached queries
+  const [table, dbItems] = await Promise.all([
+    getCachedTable(table_number),
+    getCachedMenuItems()
+  ]);
 
-  if (tableError || !table) {
+  if (!table) {
     redirect(`/t/${table_number}`);
   }
 
@@ -48,13 +48,8 @@ export default async function CartPage({ params }: PageProps) {
     console.error('Error fetching cart items:', cartError);
   }
 
-  // 4. Fetch menu items strictly from database
-  const { data: dbItems, error: dbError } = await supabaseAdmin
-    .from('menu_items')
-    .select('*');
-
-  if (dbError || !dbItems || dbItems.length === 0) {
-    console.error('Error fetching menu items:', dbError);
+  if (!dbItems || dbItems.length === 0) {
+    console.error('No menu items available or error fetching menu items');
     // If database fails, redirect or handle empty menu items array safely
   }
 
@@ -87,6 +82,8 @@ export default async function CartPage({ params }: PageProps) {
         <div className="max-w-md mx-auto flex items-center justify-between">
           <Link
             href={`/t/${table_number}/menu`}
+            prefetch={true}
+            replace={false}
             className="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all cursor-pointer shadow-md select-none group"
           >
             <svg

@@ -21,6 +21,13 @@
   --border: 40 10% 95% / 0.06;
 }
 
+/* Harden the body background under obsidian theme at CSS level.
+   This eliminates the white flash that occurs when the JS-driven
+   data-theme attribute is not yet applied during page transitions. */
+[data-theme="obsidian"] body {
+  background: #0B0D12 !important;
+}
+
 @theme {
   --color-background: hsl(var(--background));
   --color-text: hsl(var(--text));
@@ -50,6 +57,15 @@ body {
 .scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ── Route-level page transition: pure CSS, zero JS, compositor-thread only ── */
+@keyframes menuPageEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.menu-page-enter {
+  animation: menuPageEnter 0.22s ease-out both;
 }
 
 /* 3. Luxury Zen Entrance Animations */
