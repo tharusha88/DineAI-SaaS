@@ -1,5 +1,6 @@
 'use client';
 
+import { motion, AnimatePresence } from 'framer-motion';
 import React, { useState, useEffect, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/utils/supabase/client';
@@ -60,16 +61,20 @@ export function StartCookingButton({ batchId }: { batchId: string }) {
   };
 
   return (
-    <button
+    <motion.button
       onClick={handleStart}
       disabled={loading}
-      className="w-full bg-[#B83A1B] hover:bg-[#a03217] text-[#F7F5F2] font-semibold py-4 px-6 rounded-lg transition-all duration-200 uppercase tracking-wider text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 select-none shadow-lg hover:shadow-orange-950/20 active:scale-[0.98]"
+      whileHover={loading ? {} : { scale: 1.03, y: -2, boxShadow: "0 0 30px rgba(217,78,43,0.5)" }}
+      whileTap={loading ? {} : ({ scale: 0.95, brightness: 0.9 } as any)}
+      transition={{ type: "spring", stiffness: 500, damping: 15 }}
+      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-[#E65430] to-[#B83A1B] hover:to-[#A33115] text-[#F7F5F2] font-bold py-4 px-6 uppercase tracking-widest text-xs flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4),0_4px_12px_rgba(184,58,27,0.2)] hover:shadow-[0_0_25px_rgba(230,84,48,0.45)] transition-all duration-300 ease-out active:scale-[0.97] cursor-pointer select-none disabled:opacity-50"
     >
+      <div className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
       {loading ? (
         <span className="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-white"></span>
       ) : null}
       {loading ? 'Starting...' : 'Start Cooking'}
-    </button>
+    </motion.button>
   );
 }
 
@@ -97,16 +102,20 @@ export function CompleteBatchButton({ batchId, chefId }: { batchId: string; chef
   };
 
   return (
-    <button
+    <motion.button
       onClick={handleComplete}
       disabled={loading || !chefId}
-      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-4 px-6 rounded-lg transition-all duration-200 uppercase tracking-wider text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 select-none shadow-lg hover:shadow-emerald-900/20 active:scale-[0.98]"
+      whileHover={loading || !chefId ? {} : { scale: 1.03, y: -2, boxShadow: "0 0 30px rgba(16,185,129,0.5)" }}
+      whileTap={loading || !chefId ? {} : ({ scale: 0.95, brightness: 0.9 } as any)}
+      transition={{ type: "spring", stiffness: 500, damping: 15 }}
+      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:to-emerald-800 text-white font-bold py-4 px-6 uppercase tracking-widest text-xs flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4),0_4px_12px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.45)] transition-all duration-300 ease-out active:scale-[0.97] cursor-pointer select-none disabled:opacity-50"
     >
+      <div className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
       {loading ? (
         <span className="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-white"></span>
       ) : null}
       {loading ? 'Completing...' : 'Mark as Ready'}
-    </button>
+    </motion.button>
   );
 }
 
@@ -239,6 +248,21 @@ export function KDSNotificationCenter() {
   };
   // Fetch calls helper
   const fetchCalls = async (playSoundOnNew = false) => {
+    try {
+      const { data: settings } = await supabase
+        .from('restaurant_settings')
+        .select('enable_kds_alerts')
+        .eq('id', 1)
+        .single();
+
+      if (settings && !settings.enable_kds_alerts) {
+        setActiveCalls([]);
+        return;
+      }
+    } catch (err) {
+      console.warn("Failed to check KDS settings in fetchCalls:", err);
+    }
+
     const { data, error } = await supabase
       .from('waiter_calls')
       .select('*')
@@ -248,7 +272,7 @@ export function KDSNotificationCenter() {
     if (!error && data) {
       if (playSoundOnNew) {
         setActiveCalls((prevCalls) => {
-          const hasNewCall = data.some((newCall: any) => 
+          const hasNewCall = data.some((newCall: any) =>
             !prevCalls.some((oldCall: any) => oldCall.id === newCall.id)
           );
           if (hasNewCall) {
@@ -284,26 +308,44 @@ export function KDSNotificationCenter() {
           schema: 'public',
           table: 'waiter_calls',
         },
-        (payload) => {
+        async (payload) => {
           const { eventType, new: newRecord, old: oldRecord } = payload;
 
           if (eventType === 'INSERT') {
             if (newRecord.status === 'pending') {
-              playNotificationSound();
-              setActiveCalls((prev) => {
-                if (prev.some((c) => c.id === newRecord.id)) return prev;
-                return [newRecord, ...prev];
-              });
+              // Fetch settings state dynamically on new event
+              const { data: settings } = await supabase
+                .from('restaurant_settings')
+                .select('enable_kds_alerts')
+                .eq('id', 1)
+                .single();
+
+              if (settings && settings.enable_kds_alerts) {
+                playNotificationSound();
+                setActiveCalls((prev) => {
+                  if (prev.some((c) => c.id === newRecord.id)) return prev;
+                  return [newRecord, ...prev];
+                });
+              }
             }
           } else if (eventType === 'UPDATE') {
             if (newRecord.status === 'resolved') {
               setActiveCalls((prev) => prev.filter((c) => c.id !== newRecord.id));
             } else if (newRecord.status === 'pending') {
-              playNotificationSound();
-              setActiveCalls((prev) => {
-                const filtered = prev.filter((c) => c.id !== newRecord.id);
-                return [newRecord, ...filtered];
-              });
+              // Fetch settings state dynamically on new event
+              const { data: settings } = await supabase
+                .from('restaurant_settings')
+                .select('enable_kds_alerts')
+                .eq('id', 1)
+                .single();
+
+              if (settings && settings.enable_kds_alerts) {
+                playNotificationSound();
+                setActiveCalls((prev) => {
+                  const filtered = prev.filter((c) => c.id !== newRecord.id);
+                  return [newRecord, ...filtered];
+                });
+              }
             }
           } else if (eventType === 'DELETE') {
             const deletedId = oldRecord?.id;
@@ -330,8 +372,6 @@ export function KDSNotificationCenter() {
     }
   };
 
-  if (activeCalls.length === 0) return null;
-
   return (
     <div className="fixed top-6 right-6 z-[99999] flex flex-col gap-3.5 max-w-sm w-full pointer-events-none">
       <style>{`
@@ -343,61 +383,71 @@ export function KDSNotificationCenter() {
           animation: wiggle 0.5s ease-in-out infinite;
         }
       `}</style>
-      {activeCalls.map((call) => (
-        <div
-          key={call.id}
-          className="pointer-events-auto bg-[#111113]/95 border-2 border-amber-500/35 hover:border-amber-500/50 text-[#F7F5F2] p-4.5 rounded-2xl shadow-[0_10px_35px_rgba(245,158,11,0.15)] flex items-start gap-4 transition-all duration-200 animate-scale-up backdrop-blur-md"
-        >
-          {/* Glowing Animated Icon */}
-          <div className="relative shrink-0 flex items-center justify-center w-10 h-10 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
-            <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400/20 animate-ping"></span>
-            <svg
-              className="w-5.5 h-5.5 animate-wiggle"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-              />
-            </svg>
-          </div>
-
-          {/* Details */}
-          <div className="flex-grow min-w-0">
-            <h4 className="text-[10px] text-amber-500 font-mono font-bold tracking-widest uppercase">
-              Assistance Request
-            </h4>
-            <h3 className="text-[16px] font-bold text-zinc-100 mt-0.5 tracking-tight">
-              Table {call.table_number} Needs Help
-            </h3>
-            <p className="text-[11px] text-zinc-400 mt-1 flex items-center gap-1 leading-none font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-              Awaiting assistance
-            </p>
-          </div>
-
-          {/* Resolve / Check Button */}
-          <button
-            onClick={() => handleResolve(call.id)}
-            className="shrink-0 w-8 h-8 rounded-full bg-amber-500/15 text-amber-400 hover:bg-amber-500 hover:text-black flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 border border-amber-500/25 select-none"
-            title="Mark as Responded"
+      <AnimatePresence>
+        {activeCalls.map((call) => (
+          <motion.div
+            key={call.id}
+            initial={{ opacity: 0, y: 15, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
+            whileHover={{ scale: 1.02, borderColor: "rgba(245, 158, 11, 0.5)", boxShadow: "0 10px 35px rgba(245, 158, 11, 0.25)" }}
+            transition={{ type: "spring", stiffness: 400, damping: 20 }}
+            className="pointer-events-auto bg-[#111113]/95 border-2 border-amber-500/35 text-[#F7F5F2] p-4.5 rounded-2xl shadow-[0_10px_35px_rgba(245,158,11,0.15)] flex items-start gap-4 backdrop-blur-md"
           >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              strokeWidth="2.5"
+            {/* Glowing Animated Icon */}
+            <div className="relative shrink-0 flex items-center justify-center w-10 h-10 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400/20 animate-ping"></span>
+              <svg
+                className="w-5.5 h-5.5 animate-wiggle"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                />
+              </svg>
+            </div>
+
+            {/* Details */}
+            <div className="flex-grow min-w-0">
+              <h4 className="text-[10px] text-amber-500 font-mono font-bold tracking-widest uppercase">
+                Assistance Request
+              </h4>
+              <h3 className="text-[16px] font-bold text-zinc-100 mt-0.5 tracking-tight">
+                Table {call.table_number} Needs Help
+              </h3>
+              <p className="text-[11px] text-zinc-400 mt-1 flex items-center gap-1 leading-none font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                Awaiting assistance
+              </p>
+            </div>
+
+            {/* Resolve / Check Button */}
+            <motion.button
+              onClick={() => handleResolve(call.id)}
+              whileHover={{ scale: 1.15, rotate: 5, boxShadow: "0 0 15px rgba(245,158,11,0.5)" }}
+              whileTap={{ scale: 0.85 }}
+              transition={{ type: "spring", stiffness: 500, damping: 15 }}
+              className="shrink-0 w-8 h-8 rounded-full bg-amber-500/15 text-amber-400 hover:bg-amber-500 hover:text-black flex items-center justify-center cursor-pointer border border-amber-500/25 select-none focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+              title="Mark as Responded"
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          </button>
-        </div>
-      ))}
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth="2.5"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </motion.button>
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   );
 }
@@ -420,7 +470,7 @@ export function ChefWorkloadDisplay({ batches }: { batches: any[] }) {
   const chefs = Object.entries(chefWorkload);
 
   return (
-    <div className="bg-black/10 backdrop-blur-[2px] border border-white/10 p-5 rounded-2xl shadow-xl mb-8">
+    <div className="bg-zinc-900/30 backdrop-blur-xl border border-white/[0.06] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.8)] p-6 rounded-2xl mb-8 transition-all duration-300 hover:border-white/[0.12]">
       <div className="flex items-center gap-2 mb-4">
         <span className="relative flex h-2 w-2">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -452,7 +502,12 @@ export function ChefWorkloadDisplay({ batches }: { batches: any[] }) {
             const percentage = Math.min((count / 6) * 100, 100);
 
             return (
-              <div key={chefName} className="border p-3.5 rounded-xl flex flex-col gap-2 bg-zinc-950/40 border-white/5 shadow-sm transition-all duration-200 hover:border-white/15">
+              <motion.div
+                key={chefName}
+                whileHover={{ scale: 1.03, y: -2 }}
+                transition={{ type: "spring", stiffness: 400, damping: 20 }}
+                className="border p-3.5 rounded-xl flex flex-col gap-2 bg-zinc-950/40 border-white/5 shadow-sm hover:border-white/20 hover:bg-zinc-950/60"
+              >
                 <div className="flex justify-between items-center gap-2">
                   <span className="font-semibold text-sm truncate text-zinc-200">{chefName}</span>
                   <span className={`font-mono font-bold text-[10px] px-2 py-0.5 rounded border ${badgeColor}`}>
@@ -462,7 +517,7 @@ export function ChefWorkloadDisplay({ batches }: { batches: any[] }) {
                 <div className="w-full bg-zinc-900 rounded-full h-1.5 overflow-hidden">
                   <div className={`h-1.5 rounded-full transition-all duration-300 ${progressColor}`} style={{ width: `${percentage}%` }}></div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>

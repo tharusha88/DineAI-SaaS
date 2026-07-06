@@ -16,6 +16,7 @@ import {
 import { MenuItem } from './menuData';
 import { supabase } from '@/utils/supabase/client';
 import CallWaiterButton from '@/components/CallWaiterButton';
+import CallWaiterFAB from '@/components/CallWaiterFAB';
 
 // ─── Image with graceful fallback ──────────────────────────────────────────
 function MenuImage({ src, alt }: { src: string; alt: string }) {
@@ -348,6 +349,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
           )}
         </div>
       </main>
+      <CallWaiterFAB tableNumber={tableNumber} sessionId={sessionId} />
     </div>
   );
 }
