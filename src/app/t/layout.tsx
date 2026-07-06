@@ -28,7 +28,7 @@ export default function GuestPortalLayout({
         {/* Optional Notch for Phone Mockup */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-36 h-5 bg-black rounded-b-2xl z-50 hidden md:block" />
         
-        <div className="flex-grow flex flex-col w-full h-full relative overflow-hidden">
+        <div className="flex-grow flex flex-col w-full relative overflow-hidden">
           {children}
         </div>
       </div>
