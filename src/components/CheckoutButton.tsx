@@ -2,17 +2,9 @@
 
 import React, { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import Script from 'next/script';
-import { placeOrder, finalizePaymentAndOrder, recordPayment, finalizeMyItemsPayment } from '@/app/actions/cartActions';
+import { placeOrder, recordPayment, finalizeMyItemsPayment } from '@/app/actions/cartActions';
 import { initiateFullPayment, initiateSplitPayment, initiateRemainingPayment, initiateMyItemsPayment } from '@/app/actions/paymentActions';
 import { processOrderToKDS } from '@/app/actions/kitchenActions';
-
-// Declare payhere property on window for TypeScript safety
-declare global {
-  interface Window {
-    payhere: any;
-  }
-}
 
 interface CheckoutButtonProps {
   session_id: string;
@@ -101,6 +93,26 @@ export default function CheckoutButton({
     setSplitCount(2);
   };
 
+  const submitPayHereForm = (paymentData: Record<string, string>, isSandbox: boolean) => {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = isSandbox
+      ? 'https://sandbox.payhere.lk/pay/checkout'
+      : 'https://www.payhere.lk/pay/checkout';
+    form.style.display = 'none';
+
+    Object.entries(paymentData).forEach(([key, value]) => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = key;
+      input.value = String(value ?? '');
+      form.appendChild(input);
+    });
+
+    document.body.appendChild(form);
+    form.submit();
+  };
+
   const handlePayFullBill = () => {
     setError(null);
     const tableNumber = params?.table_number as string;
@@ -116,49 +128,9 @@ export default function CheckoutButton({
         const result = await initiateFullPayment(session_id, tableNumber);
 
         if (result.success && result.paymentData) {
-          if (typeof window !== 'undefined' && window.payhere) {
-            window.payhere.onCompleted = function (orderId: string) {
-              console.log("Payment completed. OrderID:" + orderId);
-              setIsFinalizing(true);
-
-              startTransition(async () => {
-                try {
-                  const guestToken = localStorage.getItem('dineai_guest_token');
-                  if (guestToken) {
-                    const result = await finalizePaymentAndOrder(session_id, guestToken);
-                    if (result.success && result.orderedItems) {
-                      await safeRouteToKDS(result.orderedItems);
-                    }
-                  }
-                  router.push(`/t/${tableNumber}/success`);
-                } catch (err) {
-                  console.error('Error finalizing order:', err);
-                  setError('Failed to finalize your order in database. Please contact staff.');
-                  setIsFinalizing(false);
-                }
-              });
-            };
-
-            window.payhere.onDismissed = function () {
-              console.log("Payment dismissed");
-              setError("Payment was cancelled by the user.");
-            };
-
-            window.payhere.onError = function (err: string) {
-              console.log("Payment error: " + err);
-              setError("PayHere error: " + err);
-            };
-
-            const payment = {
-              sandbox: true,
-              ...result.paymentData,
-            };
-
-            setIsModalOpen(false);
-            window.payhere.startPayment(payment);
-          } else {
-            setError('Payment library not loaded yet. Please try again.');
-          }
+          setIsModalOpen(false);
+          const isSandbox = process.env.NEXT_PUBLIC_PAYHERE_ENV === 'sandbox';
+          submitPayHereForm(result.paymentData as unknown as Record<string, string>, isSandbox);
         } else {
           setError(result.error || 'Failed to initiate full bill payment.');
           setIsModalOpen(false);
@@ -193,49 +165,10 @@ export default function CheckoutButton({
         const result = await initiateSplitPayment(session_id, tableNumber, splitCount);
 
         if (result.success && result.paymentData) {
-          if (typeof window !== 'undefined' && window.payhere) {
-            const splitAmount = total / splitCount;
-
-            window.payhere.onCompleted = function (orderId: string) {
-              console.log("Split payment completed. OrderID:" + orderId);
-              setIsFinalizing(true);
-
-              startTransition(async () => {
-                try {
-                  const result = await recordPayment(session_id, guestToken, splitAmount);
-                  if (result.success && result.orderedItems) {
-                    await safeRouteToKDS(result.orderedItems);
-                  }
-                  router.push(`/t/${tableNumber}/success`);
-                } catch (err) {
-                  console.error('Error recording split payment:', err);
-                  setError('Failed to record payment in database. Please contact staff.');
-                  setIsFinalizing(false);
-                }
-              });
-            };
-
-            window.payhere.onDismissed = function () {
-              console.log("Payment dismissed");
-              setError("Payment was cancelled by the user.");
-            };
-
-            window.payhere.onError = function (err: string) {
-              console.log("Payment error: " + err);
-              setError("PayHere error: " + err);
-            };
-
-            const payment = {
-              sandbox: true,
-              ...result.paymentData,
-            };
-
-            setIsModalOpen(false);
-            setShowSplitSelector(false);
-            window.payhere.startPayment(payment);
-          } else {
-            setError('Payment library not loaded yet. Please try again.');
-          }
+          setIsModalOpen(false);
+          setShowSplitSelector(false);
+          const isSandbox = process.env.NEXT_PUBLIC_PAYHERE_ENV === 'sandbox';
+          submitPayHereForm(result.paymentData as unknown as Record<string, string>, isSandbox);
         } else {
           setError(result.error || 'Failed to initiate split payment.');
           setIsModalOpen(false);
@@ -272,48 +205,9 @@ export default function CheckoutButton({
         const result = await initiateRemainingPayment(session_id, tableNumber);
 
         if (result.success && result.paymentData) {
-          if (typeof window !== 'undefined' && window.payhere) {
-            const remainingUSD = Math.max(0, total - totalPaid);
-
-            window.payhere.onCompleted = function (orderId: string) {
-              console.log("Remaining payment completed. OrderID:" + orderId);
-              setIsFinalizing(true);
-
-              startTransition(async () => {
-                try {
-                  const result = await recordPayment(session_id, guestToken, remainingUSD);
-                  if (result.success && result.orderedItems) {
-                    await safeRouteToKDS(result.orderedItems);
-                  }
-                  router.push(`/t/${tableNumber}/success`);
-                } catch (err) {
-                  console.error('Error recording remaining payment:', err);
-                  setError('Failed to record payment in database. Please contact staff.');
-                  setIsFinalizing(false);
-                }
-              });
-            };
-
-            window.payhere.onDismissed = function () {
-              console.log("Payment dismissed");
-              setError("Payment was cancelled by the user.");
-            };
-
-            window.payhere.onError = function (err: string) {
-              console.log("Payment error: " + err);
-              setError("PayHere error: " + err);
-            };
-
-            const payment = {
-              sandbox: true,
-              ...result.paymentData,
-            };
-
-            setIsModalOpen(false);
-            window.payhere.startPayment(payment);
-          } else {
-            setError('Payment library not loaded yet. Please try again.');
-          }
+          setIsModalOpen(false);
+          const isSandbox = process.env.NEXT_PUBLIC_PAYHERE_ENV === 'sandbox';
+          submitPayHereForm(result.paymentData as unknown as Record<string, string>, isSandbox);
         } else {
           setError(result.error || 'Failed to initiate remaining bill payment.');
           setIsModalOpen(false);
@@ -347,49 +241,10 @@ export default function CheckoutButton({
       try {
         const result = await initiateMyItemsPayment(session_id, guestToken, tableNumber);
 
-        if (result.success && result.paymentData && result.amountUSD) {
-          if (typeof window !== 'undefined' && window.payhere) {
-            const amountUSD = result.amountUSD;
-
-            window.payhere.onCompleted = function (orderId: string) {
-              console.log("My items payment completed. OrderID:" + orderId);
-              setIsFinalizing(true);
-
-              startTransition(async () => {
-                try {
-                  const result = await finalizeMyItemsPayment(session_id, guestToken, amountUSD);
-                  if (result.success && result.orderedItems) {
-                    await safeRouteToKDS(result.orderedItems);
-                  }
-                  router.push(`/t/${tableNumber}/success`);
-                } catch (err) {
-                  console.error('Error finalizing my items payment:', err);
-                  setError('Failed to record payment in database. Please contact staff.');
-                  setIsFinalizing(false);
-                }
-              });
-            };
-
-            window.payhere.onDismissed = function () {
-              console.log("Payment dismissed");
-              setError("Payment was cancelled by the user.");
-            };
-
-            window.payhere.onError = function (err: string) {
-              console.log("Payment error: " + err);
-              setError("PayHere error: " + err);
-            };
-
-            const payment = {
-              sandbox: true,
-              ...result.paymentData,
-            };
-
-            setIsModalOpen(false);
-            window.payhere.startPayment(payment);
-          } else {
-            setError('Payment library not loaded yet. Please try again.');
-          }
+        if (result.success && result.paymentData) {
+          setIsModalOpen(false);
+          const isSandbox = process.env.NEXT_PUBLIC_PAYHERE_ENV === 'sandbox';
+          submitPayHereForm(result.paymentData as unknown as Record<string, string>, isSandbox);
         } else {
           setError(result.error || 'Failed to initiate guest items payment.');
           setIsModalOpen(false);
@@ -542,7 +397,7 @@ export default function CheckoutButton({
       </div>
 
       {isModalOpen && (
-        <div className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-[#15171E]/95 backdrop-blur-xl border border-white/10 rounded-3xl p-6 w-full max-w-xs shadow-2xl relative animate-scale-up">
             <h2 className="text-xl font-bold tracking-tight text-white text-center font-sans uppercase">
               {showSplitSelector ? 'Split Equally' : 'How to pay?'}
@@ -687,23 +542,6 @@ export default function CheckoutButton({
               </button>
             )}
           </div>
-        </div>
-      )}
-      <Script src="https://www.payhere.lk/lib/payhere.js" strategy="lazyOnload" />
-
-      {isFinalizing && (
-        <div className="fixed inset-0 z-[100] bg-[#0B0D12] flex flex-col items-center justify-center p-6 text-center animate-fade-in">
-          {/* Glowing orange spinner */}
-          <div className="relative mb-6">
-            <div className="w-14 h-14 rounded-full border-4 border-[#FF5A26]/15 border-t-[#FF5A26] animate-spin drop-shadow-[0_0_10px_rgba(255,90,38,0.5)]" />
-            <div className="absolute inset-0 rounded-full blur-md bg-[#FF5A26]/10 pointer-events-none" />
-          </div>
-          <h3 className="text-2xl font-bold tracking-tight text-white font-sans">
-            Finalizing Payment
-          </h3>
-          <p className="text-sm text-neutral-400 mt-3 max-w-[260px] leading-relaxed font-sans">
-            Verifying transaction and sending your order to the kitchen. Please do not close this window.
-          </p>
         </div>
       )}
     </div>

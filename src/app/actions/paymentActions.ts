@@ -2,6 +2,7 @@
 
 import crypto from 'crypto';
 import { supabaseAdmin } from '@/utils/supabase/admin';
+import { headers } from 'next/headers';
 
 interface InitiateFullPaymentResponse {
   success: boolean;
@@ -101,12 +102,18 @@ export async function initiateFullPayment(
 
     const guestNickname = guests && guests.length > 0 ? guests[0].nickname : 'Guest';
 
+    const headersList = await headers();
+    const host = headersList.get('x-forwarded-host') || headersList.get('host') || 'localhost:3000';
+    const protocol = headersList.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
+    const baseUrl = `${protocol}://${host}`;
+    const notifyBase = process.env.NGROK_URL || baseUrl;
+
     // 7. Construct and return payment object
     const paymentData = {
       merchant_id: merchantId,
-      return_url: `http://localhost:3000/t/${table_number}/success`,
-      cancel_url: `http://localhost:3000/t/${table_number}/cart`,
-      notify_url: 'http://localhost:3000/api/payhere/notify',
+      return_url: `${baseUrl}/t/${table_number}/success`,
+      cancel_url: `${baseUrl}/t/${table_number}/cart`,
+      notify_url: `${notifyBase}/api/payhere/notify`,
       order_id,
       items: 'DineAI Full Bill Payment',
       currency,
@@ -211,12 +218,18 @@ export async function initiateSplitPayment(
 
     const guestNickname = guests && guests.length > 0 ? guests[0].nickname : 'Guest';
 
+    const headersList = await headers();
+    const host = headersList.get('x-forwarded-host') || headersList.get('host') || 'localhost:3000';
+    const protocol = headersList.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
+    const baseUrl = `${protocol}://${host}`;
+    const notifyBase = process.env.NGROK_URL || baseUrl;
+
     // 7. Construct and return payment object
     const paymentData = {
       merchant_id: merchantId,
-      return_url: `http://localhost:3000/t/${table_number}/success`,
-      cancel_url: `http://localhost:3000/t/${table_number}/cart`,
-      notify_url: 'http://localhost:3000/api/payhere/notify',
+      return_url: `${baseUrl}/t/${table_number}/success`,
+      cancel_url: `${baseUrl}/t/${table_number}/cart`,
+      notify_url: `${notifyBase}/api/payhere/notify`,
       order_id,
       items: `DineAI Split Bill Payment (${splitCount}-way split)`,
       currency,
@@ -327,12 +340,18 @@ export async function initiateRemainingPayment(
 
     const guestNickname = guests && guests.length > 0 ? guests[0].nickname : 'Guest';
 
+    const headersList = await headers();
+    const host = headersList.get('x-forwarded-host') || headersList.get('host') || 'localhost:3000';
+    const protocol = headersList.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
+    const baseUrl = `${protocol}://${host}`;
+    const notifyBase = process.env.NGROK_URL || baseUrl;
+
     // 7. Construct and return payment object
     const paymentData = {
       merchant_id: merchantId,
-      return_url: `http://localhost:3000/t/${table_number}/success`,
-      cancel_url: `http://localhost:3000/t/${table_number}/cart`,
-      notify_url: 'http://localhost:3000/api/payhere/notify',
+      return_url: `${baseUrl}/t/${table_number}/success`,
+      cancel_url: `${baseUrl}/t/${table_number}/cart`,
+      notify_url: `${notifyBase}/api/payhere/notify`,
       order_id,
       items: 'DineAI Remaining Bill Payment',
       currency,
@@ -443,11 +462,17 @@ export async function initiateMyItemsPayment(
     const hashString = merchantId + order_id + formattedAmount + currency + hashedSecret;
     const finalHash = crypto.createHash('md5').update(hashString).digest('hex').toUpperCase();
 
+    const headersList = await headers();
+    const host = headersList.get('x-forwarded-host') || headersList.get('host') || 'localhost:3000';
+    const protocol = headersList.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
+    const baseUrl = `${protocol}://${host}`;
+    const notifyBase = process.env.NGROK_URL || baseUrl;
+
     const paymentData = {
       merchant_id: merchantId,
-      return_url: `http://localhost:3000/t/${table_number}/success`,
-      cancel_url: `http://localhost:3000/t/${table_number}/cart`,
-      notify_url: 'http://localhost:3000/api/payhere/notify',
+      return_url: `${baseUrl}/t/${table_number}/success`,
+      cancel_url: `${baseUrl}/t/${table_number}/cart`,
+      notify_url: `${notifyBase}/api/payhere/notify`,
       order_id,
       items: `DineAI Guest Items Payment (${guest.nickname})`,
       currency,
