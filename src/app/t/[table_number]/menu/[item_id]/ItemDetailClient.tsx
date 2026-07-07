@@ -449,7 +449,7 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
                   className="font-sans font-semibold text-xl leading-none tracking-tight"
                   style={{ color: '#FF5A26' }}
                 >
-                  ${item.price.toFixed(2)}
+                  Rs. {item.price.toFixed(2)}
                 </span>
 
                 {/* Rating */}

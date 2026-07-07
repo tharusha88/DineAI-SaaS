@@ -375,7 +375,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
       {/* Partially paid status banner */}
       {totalPaid > 0 && (
         <div className="p-3 bg-[#FF5500]/10 border border-[#FF5500]/20 text-[#FF5500] text-[11px] rounded-2xl text-center font-bold animate-pulse mb-4 font-sans">
-          Partially Paid: ${totalPaid.toFixed(2)} of ${total.toFixed(2)} has been paid by your table. Please checkout to settle the remaining balance.
+          Partially Paid: Rs. {totalPaid.toFixed(2)} of Rs. {total.toFixed(2)} has been paid by your table. Please checkout to settle the remaining balance.
         </div>
       )}
 
@@ -425,7 +425,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
 
                 <div className="flex items-center justify-between mt-2">
                   <span className="font-sans font-black text-white text-base">
-                    ${item.price.toFixed(2)}
+                    Rs. {item.price.toFixed(2)}
                   </span>
 
                   {item.status === 'added' ? (

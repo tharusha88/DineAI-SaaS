@@ -401,7 +401,7 @@ export default function CheckoutButton({
                 Remaining
               </span>
               <span className="text-base sm:text-lg font-bold text-white tracking-tight leading-none whitespace-nowrap">
-                ${Math.max(0, total - totalPaid).toFixed(2)}
+                Rs. {Math.max(0, total - totalPaid).toFixed(2)}
               </span>
             </>
           ) : (
@@ -410,7 +410,7 @@ export default function CheckoutButton({
                 Total
               </span>
               <span className="text-base sm:text-lg font-bold text-white tracking-tight leading-none whitespace-nowrap">
-                ${total.toFixed(2)}
+                Rs. {total.toFixed(2)}
               </span>
             </>
           )}
@@ -548,7 +548,7 @@ export default function CheckoutButton({
                   disabled={isPending}
                   className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white font-semibold text-[13px] tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                 >
-                  {isPending ? 'Processing...' : `Pay ${splitShareAmount.toFixed(2)}`}
+                  {isPending ? 'Processing...' : `Pay Rs. ${splitShareAmount.toFixed(2)}`}
                 </button>
 
                 <button

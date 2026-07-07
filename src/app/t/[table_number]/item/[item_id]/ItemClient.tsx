@@ -296,7 +296,7 @@ export default function ItemClient({ item, sessionId, tableNumber }: ItemClientP
               </h2>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="font-sans font-semibold text-xl leading-none tracking-tight" style={{ color: '#FF5A26' }}>
-                  ${item.price.toFixed(2)}
+                  Rs. {item.price.toFixed(2)}
                 </span>
                 <div className="flex items-center gap-1">
                   <Star size={11} className="fill-amber-400 text-amber-400" />

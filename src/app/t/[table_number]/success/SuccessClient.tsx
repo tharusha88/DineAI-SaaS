@@ -529,7 +529,7 @@ export default function SuccessClient({
                 </div>
                 <span className="text-[10px] text-neutral-400 font-medium mt-1">
                   {paymentStatus === 'paid' && 'All shares paid successfully. Thank you!'}
-                  {paymentStatus === 'partial' && `Paid ${totalPaid.toFixed(2)} of ${total.toFixed(2)}`}
+                  {paymentStatus === 'partial' && `Paid Rs. ${totalPaid.toFixed(2)} of Rs. ${total.toFixed(2)}`}
                   {paymentStatus === 'pending' && 'Awaiting Cash/Manual Payment'}
                 </span>
               </div>
@@ -572,7 +572,7 @@ export default function SuccessClient({
                     </div>
                   </div>
                   <div className="text-right font-sans font-bold text-xs text-white">
-                    ${item.totalItemPrice.toFixed(2)}
+                    Rs. {item.totalItemPrice.toFixed(2)}
                   </div>
                 </div>
               ))}
