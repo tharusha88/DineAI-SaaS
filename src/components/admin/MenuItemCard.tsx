@@ -10,6 +10,7 @@ export interface MenuItem {
   price: number;
   category: 'Starters' | 'Mains' | 'Beverages' | 'Desserts';
   available: boolean;
+  popular?: boolean;
   image?: string;
 }
 

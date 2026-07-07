@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { placeOrder, recordPayment, finalizeMyItemsPayment } from '@/app/actions/cartActions';
 import { initiateFullPayment, initiateSplitPayment, initiateRemainingPayment, initiateMyItemsPayment } from '@/app/actions/paymentActions';
+import { requestManualPayment } from '@/app/actions/cashierActions';
 import { processOrderToKDS } from '@/app/actions/kitchenActions';
 
 interface CheckoutButtonProps {
@@ -12,6 +13,7 @@ interface CheckoutButtonProps {
   totalPaid?: number;
   myItemsTotal?: number;
   hasAddedItems?: boolean;
+  renderButton?: (onClick: () => void) => React.ReactNode;
 }
 
 export default function CheckoutButton({
@@ -19,12 +21,14 @@ export default function CheckoutButton({
   total,
   totalPaid = 0,
   myItemsTotal = 0,
-  hasAddedItems = false
+  hasAddedItems = false,
+  renderButton
 }: CheckoutButtonProps) {
   const router = useRouter();
   const params = useParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [manualPaySuccess, setManualPaySuccess] = useState(false);
   
   // ── OPTIMISTIC UI: Remove React useTransition blocking ─────────────────
   // By hardcoding isPending to false and instantly invoking startTransition,
@@ -123,8 +127,20 @@ export default function CheckoutButton({
       return;
     }
 
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) {
+      setError('Guest session not found.');
+      setIsModalOpen(false);
+      return;
+    }
+
     startTransition(async () => {
       try {
+        const orderResult = await placeOrder(session_id, guestToken);
+        if (orderResult.success && orderResult.orderedItems) {
+          await safeRouteToKDS(orderResult.orderedItems);
+        }
+
         const result = await initiateFullPayment(session_id, tableNumber);
 
         if (result.success && result.paymentData) {
@@ -162,6 +178,11 @@ export default function CheckoutButton({
 
     startTransition(async () => {
       try {
+        const orderResult = await placeOrder(session_id, guestToken);
+        if (orderResult.success && orderResult.orderedItems) {
+          await safeRouteToKDS(orderResult.orderedItems);
+        }
+
         const result = await initiateSplitPayment(session_id, tableNumber, splitCount);
 
         if (result.success && result.paymentData) {
@@ -202,6 +223,11 @@ export default function CheckoutButton({
 
     startTransition(async () => {
       try {
+        const orderResult = await placeOrder(session_id, guestToken);
+        if (orderResult.success && orderResult.orderedItems) {
+          await safeRouteToKDS(orderResult.orderedItems);
+        }
+
         const result = await initiateRemainingPayment(session_id, tableNumber);
 
         if (result.success && result.paymentData) {
@@ -239,6 +265,11 @@ export default function CheckoutButton({
 
     startTransition(async () => {
       try {
+        const orderResult = await placeOrder(session_id, guestToken);
+        if (orderResult.success && orderResult.orderedItems) {
+          await safeRouteToKDS(orderResult.orderedItems);
+        }
+
         const result = await initiateMyItemsPayment(session_id, guestToken, tableNumber);
 
         if (result.success && result.paymentData) {
@@ -259,6 +290,7 @@ export default function CheckoutButton({
 
   const handlePayManually = () => {
     setError(null);
+    setManualPaySuccess(false);
     const guestToken = localStorage.getItem('dineai_guest_token');
 
     if (!guestToken) {
@@ -267,7 +299,7 @@ export default function CheckoutButton({
       return;
     }
 
-    const tableNumber = params?.table_number;
+    const tableNumber = params?.table_number as string;
     if (!tableNumber) {
       setError('Table information is missing from the URL.');
       setIsModalOpen(false);
@@ -276,20 +308,17 @@ export default function CheckoutButton({
 
     startTransition(async () => {
       try {
-        const result = await placeOrder(session_id, guestToken);
+        const result = await requestManualPayment(session_id, guestToken);
 
         if (result.success) {
-          if (result.orderedItems) {
-            await safeRouteToKDS(result.orderedItems);
-          }
           setIsModalOpen(false);
           router.push(`/t/${tableNumber}/success`);
         } else {
-          setError(result.error || 'Failed to place order. Please try again.');
+          setError(result.error || 'Failed to notify cashier. Please try again.');
           setIsModalOpen(false);
         }
       } catch (err) {
-        console.error('Error in checkout:', err);
+        console.error('Error in manual payment request:', err);
         setError('A network or server error occurred. Please try again.');
         setIsModalOpen(false);
       }
@@ -351,7 +380,18 @@ export default function CheckoutButton({
         </div>
       )}
 
-      {/* Sleek floating glassmorphic bottom bar */}
+      {manualPaySuccess && (
+        <div className="p-3 bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs rounded-xl text-center font-bold animate-fade-in flex items-center justify-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-4 h-4 shrink-0 text-amber-400">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+          </svg>
+          <span>Cashier has been notified! They will collect your payment shortly.</span>
+        </div>
+      )}
+
+      {renderButton ? (
+        renderButton(handleCheckoutClick)
+      ) : (
       <div className="fixed bottom-0 w-full max-w-md mx-auto left-0 right-0 z-50 bg-[#1C1F26]/90 backdrop-blur-md border-t border-white/10 px-6 py-3 pb-safe flex items-center justify-between gap-4 animate-slide-up" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
         
         <div className="flex flex-col select-none shrink-0 pr-2">
@@ -377,15 +417,6 @@ export default function CheckoutButton({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 justify-end">
-          {hasAddedItems && (
-            <button
-              onClick={handleCheckoutClick}
-              disabled={isPending}
-              className="bg-white/5 border border-white/10 hover:bg-white/10 text-white text-xs sm:text-[13px] font-bold px-3 sm:px-4 py-2.5 rounded-xl whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 select-none flex items-center justify-center min-w-0"
-            >
-              Checkout
-            </button>
-          )}
           <button
             onClick={hasAddedItems ? handleSendToKitchen : handleCheckoutClick}
             disabled={isPending}
@@ -395,22 +426,23 @@ export default function CheckoutButton({
           </button>
         </div>
       </div>
+      )}
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-[#15171E]/95 backdrop-blur-xl border border-white/10 rounded-3xl p-6 w-full max-w-xs shadow-2xl relative animate-scale-up">
-            <h2 className="text-xl font-bold tracking-tight text-white text-center font-sans uppercase">
+        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-[#15171E]/95 backdrop-blur-2xl border border-white/10 rounded-[28px] p-5 w-full max-w-[280px] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.7)] relative animate-scale-up">
+            <h2 className="text-[13px] font-extrabold tracking-[0.15em] text-white/90 text-center font-sans uppercase mb-4">
               {showSplitSelector ? 'Split Equally' : 'How to pay?'}
             </h2>
 
             {!showSplitSelector ? (
-              <div className="flex flex-col gap-2.5 mt-5">
+              <div className="flex flex-col gap-2">
                 {totalPaid > 0 ? (
                   <>
                     <button
                       onClick={handlePayRemainingBalance}
                       disabled={isPending}
-                      className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-sm font-semibold tracking-wide rounded-xl py-3.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
+                      className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-[13px] font-semibold tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                     >
                       {isPending ? 'Processing...' : `Pay Remaining ($${Math.max(0, total - totalPaid).toFixed(2)})`}
                     </button>
@@ -418,7 +450,7 @@ export default function CheckoutButton({
                     <button
                       onClick={() => setShowSplitSelector(true)}
                       disabled={isPending}
-                      className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white rounded-xl py-3.5 text-sm font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50"
+                      className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50"
                     >
                       Split Equally
                     </button>
@@ -427,7 +459,7 @@ export default function CheckoutButton({
                       <button
                         onClick={handlePayMyItemsOnly}
                         disabled={isPending}
-                        className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white rounded-xl py-3.5 text-sm font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
+                        className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
                       >
                         <span>Pay My Items</span>
                         <span className="text-[#FF5A26] font-bold">(${myItemsTotal.toFixed(2)})</span>
@@ -439,7 +471,7 @@ export default function CheckoutButton({
                     <button
                       onClick={handlePayFullBill}
                       disabled={isPending}
-                      className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-sm font-semibold tracking-wide rounded-xl py-3.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
+                      className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-[13px] font-semibold tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                     >
                       {isPending ? 'Processing...' : 'Pay Full Bill'}
                     </button>
@@ -447,7 +479,7 @@ export default function CheckoutButton({
                     <button
                       onClick={() => setShowSplitSelector(true)}
                       disabled={isPending}
-                      className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white rounded-xl py-3.5 text-sm font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50"
+                      className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50"
                     >
                       Split Equally
                     </button>
@@ -456,7 +488,7 @@ export default function CheckoutButton({
                       <button
                         onClick={handlePayMyItemsOnly}
                         disabled={isPending}
-                        className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white rounded-xl py-3.5 text-sm font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
+                        className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
                       >
                         <span>Pay My Items</span>
                         <span className="text-[#FF5A26] font-bold">(${myItemsTotal.toFixed(2)})</span>
@@ -468,44 +500,44 @@ export default function CheckoutButton({
                 <button
                   onClick={handlePayManually}
                   disabled={isPending}
-                  className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white rounded-xl py-3.5 text-sm font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50"
+                  className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50"
                 >
                   {isPending ? 'Processing...' : 'Pay Manually'}
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col items-center mt-5 space-y-4">
+              <div className="flex flex-col items-center mt-3 space-y-4">
                 <div className="text-center w-full">
-                  <p className="text-xs text-neutral-400 font-bold uppercase tracking-wider mb-2">
+                  <p className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider mb-2">
                     Number of splits
                   </p>
-                  <div className="flex items-center justify-center gap-4">
+                  <div className="flex items-center justify-center gap-3">
                     <button
                       onClick={() => setSplitCount((prev) => Math.max(2, prev - 1))}
                       disabled={isPending}
-                      className="w-8 h-8 rounded-full bg-white/5 border border-white/10 hover:border-[#FF5A26] hover:text-[#FF5A26] text-white flex items-center justify-center font-bold text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 select-none"
+                      className="w-7 h-7 rounded-full bg-white/5 border border-white/10 hover:border-[#FF5A26] hover:text-[#FF5A26] text-white flex items-center justify-center font-bold text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 select-none"
                     >
                       -
                     </button>
-                    <span className="text-white font-sans font-bold text-lg w-6 text-center select-none">
+                    <span className="text-white font-sans font-bold text-base w-6 text-center select-none">
                       {splitCount}
                     </span>
                     <button
                       onClick={() => setSplitCount((prev) => Math.min(10, prev + 1))}
                       disabled={isPending}
-                      className="w-8 h-8 rounded-full bg-white/5 border border-white/10 hover:border-[#FF5A26] hover:text-[#FF5A26] text-white flex items-center justify-center font-bold text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 select-none"
+                      className="w-7 h-7 rounded-full bg-white/5 border border-white/10 hover:border-[#FF5A26] hover:text-[#FF5A26] text-white flex items-center justify-center font-bold text-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 select-none"
                     >
                       +
                     </button>
                   </div>
                 </div>
 
-                <div className="w-full bg-white/5 rounded-2xl p-3 border border-white/5 space-y-1 font-sans">
-                  <div className="flex justify-between text-xs text-neutral-400 font-semibold uppercase">
+                <div className="w-full bg-white/5 rounded-xl p-3 border border-white/5 space-y-1 font-sans">
+                  <div className="flex justify-between text-[11px] text-neutral-400 font-semibold uppercase">
                     <span>Total Bill:</span>
                     <span>${(total + 2.00).toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between text-sm text-neutral-200 font-bold uppercase">
+                  <div className="flex justify-between text-[13px] text-neutral-200 font-bold uppercase">
                     <span>Your Share:</span>
                     <span className="text-[#FF5A26]">${splitShareAmount.toFixed(2)}</span>
                   </div>
@@ -514,7 +546,7 @@ export default function CheckoutButton({
                 <button
                   onClick={handlePaySplitShare}
                   disabled={isPending}
-                  className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white font-semibold text-sm tracking-wide rounded-xl py-3.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
+                  className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white font-semibold text-[13px] tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                 >
                   {isPending ? 'Processing...' : `Pay $${splitShareAmount.toFixed(2)}`}
                 </button>
@@ -522,7 +554,7 @@ export default function CheckoutButton({
                 <button
                   onClick={() => setShowSplitSelector(false)}
                   disabled={isPending}
-                  className="text-neutral-400 hover:text-white text-xs font-semibold tracking-wider text-center w-full cursor-pointer transition-colors block uppercase mt-1"
+                  className="text-neutral-500 hover:text-white/80 text-[10px] font-bold tracking-widest text-center w-full cursor-pointer transition-colors block uppercase mt-1"
                 >
                   Back
                 </button>
@@ -536,7 +568,7 @@ export default function CheckoutButton({
                   setShowSplitSelector(false);
                 }}
                 disabled={isPending}
-                className="mt-3 text-gray-400 hover:text-white text-sm font-medium tracking-wide text-center w-full cursor-pointer transition-colors block uppercase disabled:opacity-50"
+                className="mt-3 text-neutral-500 hover:text-white/80 text-[10px] font-bold tracking-widest text-center w-full cursor-pointer transition-colors block uppercase disabled:opacity-50"
               >
                 Cancel
               </button>

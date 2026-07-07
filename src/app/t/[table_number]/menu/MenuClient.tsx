@@ -16,7 +16,6 @@ import {
 import { MenuItem } from './menuData';
 import { supabase } from '@/utils/supabase/client';
 import CallWaiterButton from '@/components/CallWaiterButton';
-import CallWaiterFAB from '@/components/CallWaiterFAB';
 
 // ─── Image with graceful fallback ──────────────────────────────────────────
 function MenuImage({ src, alt }: { src: string; alt: string }) {
@@ -120,14 +119,14 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
     }, 0);
   }, [cartItems]);
 
-  // Filter items by category
+  // Filter and sort items by name
   const filteredItems = useMemo(() => {
-    return menuItems.filter((item) =>
-      selectedCategory === 'Popular' ? item.popular : item.category === selectedCategory
-    );
+    return menuItems
+      .filter((item) =>
+        selectedCategory === 'Popular' ? item.popular : item.category === selectedCategory
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [selectedCategory, menuItems]);
-
-
 
   return (
     <div
@@ -349,7 +348,6 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
           )}
         </div>
       </main>
-      <CallWaiterFAB tableNumber={tableNumber} sessionId={sessionId} />
     </div>
   );
 }

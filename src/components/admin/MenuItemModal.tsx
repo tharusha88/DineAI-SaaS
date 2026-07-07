@@ -23,6 +23,7 @@ export default function MenuItemModal({
   const [category, setCategory] = useState<MenuItem['category']>('Mains');
   const [image, setImage] = useState('');
   const [available, setAvailable] = useState(true);
+  const [popular, setPopular] = useState(false);
   const [imageType, setImageType] = useState<'upload' | 'url'>('upload');
   
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -36,6 +37,7 @@ export default function MenuItemModal({
       setCategory(item.category);
       setImage(item.image || '');
       setAvailable(item.available);
+      setPopular(item.popular || false);
       setImageType(item.image && !item.image.startsWith('data:') ? 'url' : 'upload');
     } else {
       setName('');
@@ -44,6 +46,7 @@ export default function MenuItemModal({
       setCategory('Mains');
       setImage('');
       setAvailable(true);
+      setPopular(false);
       setImageType('upload');
     }
   }, [item, isOpen]);
@@ -77,6 +80,7 @@ export default function MenuItemModal({
       category,
       image,
       available,
+      popular,
     });
   };
 
@@ -306,6 +310,28 @@ export default function MenuItemModal({
                 className="sr-only peer"
               />
               <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none dark:bg-neutral-850 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-emerald-500" />
+            </label>
+          </div>
+
+          {/* Popular Switch */}
+          <div className="flex items-center justify-between bg-gray-50 dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/80 rounded-2xl p-4.5">
+            <div className="space-y-0.5">
+              <span className="text-[11px] font-syne font-bold uppercase tracking-wide text-gray-900 dark:text-white">
+                Popular Item
+              </span>
+              <p className="text-[10px] text-gray-400 dark:text-neutral-500 font-sans">
+                Feature this item prominently in the "Popular" section of the menu.
+              </p>
+            </div>
+            
+            <label className="relative inline-flex items-center cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={popular}
+                onChange={() => setPopular(!popular)}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none dark:bg-neutral-850 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-amber-500" />
             </label>
           </div>
 

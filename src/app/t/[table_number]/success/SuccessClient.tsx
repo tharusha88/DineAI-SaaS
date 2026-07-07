@@ -2,8 +2,11 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/utils/supabase/client';
 import CallWaiterButton from '@/components/CallWaiterButton';
+import CheckoutButton from '@/components/CheckoutButton';
+import { recordPayHereReturn } from '@/app/actions/paymentActions';
 
 interface CartItem {
   id: string;
@@ -40,6 +43,26 @@ export default function SuccessClient({
   const [cartItems, setCartItems] = useState<CartItem[]>(initialCartItems);
   const [payments, setPayments] = useState<any[]>([]);
   const [brandName, setBrandName] = useState('DineAI');
+  const [showCompletePopup, setShowCompletePopup] = useState(false);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // Handle PayHere return - record payment when redirected back from PayHere
+  useEffect(() => {
+    const orderId = searchParams.get('order_id');
+    if (!orderId) return;
+
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) return;
+
+    // Record the PayHere return (idempotent - safe to call multiple times)
+    recordPayHereReturn(orderId, sessionId, guestToken).then((result) => {
+      if (result.success && !result.alreadyRecorded) {
+        console.log('Payment recorded from PayHere return URL:', orderId);
+      }
+    }).catch(console.error);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const savedName = localStorage.getItem('dineai_brand_name');
@@ -204,10 +227,10 @@ export default function SuccessClient({
   // Determine current preparation stage
   // Stage 1: Order Confirmed (always true once placed)
   // Stage 2: Culinary Prep (any item has status 'ordered')
-  // Stage 3: Served (all items have status 'served')
+  // Stage 3: Served (all items have status 'served' or 'cancelled')
   const currentStage = useMemo(() => {
     if (itemsWithPricing.length === 0) return 1;
-    const allServed = itemsWithPricing.every((item) => item.status === 'served');
+    const allServed = itemsWithPricing.every((item) => item.status === 'served' || item.status === 'cancelled');
     if (allServed) return 3;
     const hasOrdered = itemsWithPricing.some((item) => item.status === 'ordered');
     if (hasOrdered) return 2;
@@ -239,6 +262,30 @@ export default function SuccessClient({
   }, [itemsWithPricing, totalPaid, total]);
 
   const isPaid = paymentStatus === 'paid';
+
+  useEffect(() => {
+    let timeoutId: NodeJS.Timeout;
+    if (currentStage === 3 && isPaid) {
+      setShowCompletePopup(true);
+      timeoutId = setTimeout(() => {
+        handleLogout();
+      }, 120000); // 2 minutes auto-logout
+    } else {
+      setShowCompletePopup(false);
+    }
+    return () => clearTimeout(timeoutId);
+  }, [currentStage, isPaid]);
+
+  const handleLogout = () => {
+    localStorage.removeItem('dineai_guest_token');
+    localStorage.removeItem('dineai_guest_nickname');
+    router.push(`/t/${tableNumber}`);
+  };
+
+  const handleOrderMore = () => {
+    setShowCompletePopup(false);
+    router.push(`/t/${tableNumber}/menu`);
+  };
 
   return (
     <div className="flex-grow bg-[#0B0D12] text-white flex flex-col antialiased relative overflow-y-auto overflow-x-hidden scrollbar-none pb-12 w-full h-full select-none">
@@ -455,15 +502,32 @@ export default function SuccessClient({
                   </div>
                 )}
               </div>
-              <div className="pl-6 flex flex-col gap-0.5">
-                <span className={`text-xs font-sans font-bold ${
-                  paymentStatus === 'paid' ? 'text-white' : 
-                  paymentStatus === 'partial' ? 'text-primary font-black' : 'text-neutral-500'
-                }`}>
-                  {paymentStatus === 'paid' ? 'Payment Verified (PayHere)' : 
-                   paymentStatus === 'partial' ? 'Partially Paid' : 'Awaiting Payment'}
-                </span>
-                <span className="text-[10px] text-neutral-400 font-medium">
+              <div className="pl-6 flex flex-col gap-0 w-full pr-2">
+                <div className="flex items-center justify-between w-full">
+                  <span className={`text-xs font-sans font-bold ${
+                    paymentStatus === 'paid' ? 'text-white' : 
+                    paymentStatus === 'partial' ? 'text-primary font-black' : 'text-neutral-500'
+                  }`}>
+                    {paymentStatus === 'paid' ? 'Payment Verified (PayHere)' : 
+                     paymentStatus === 'partial' ? 'Partially Paid' : 'Awaiting Payment'}
+                  </span>
+                  {paymentStatus !== 'paid' && (
+                    <CheckoutButton
+                      session_id={sessionId}
+                      total={total}
+                      totalPaid={totalPaid}
+                      renderButton={(onClick) => (
+                        <button 
+                          onClick={onClick}
+                          className="bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-[9px] font-bold px-2.5 py-1 rounded-full shadow-[0_0_10px_rgba(255,90,38,0.2)] transition-all active:scale-95 ml-2 whitespace-nowrap"
+                        >
+                          Pay Now
+                        </button>
+                      )}
+                    />
+                  )}
+                </div>
+                <span className="text-[10px] text-neutral-400 font-medium mt-1">
                   {paymentStatus === 'paid' && 'All shares paid successfully. Thank you!'}
                   {paymentStatus === 'partial' && `Paid $${totalPaid.toFixed(2)} of $${total.toFixed(2)}`}
                   {paymentStatus === 'pending' && 'Awaiting Cash/Manual Payment'}
@@ -551,6 +615,41 @@ export default function SuccessClient({
             <span>Return to Menu</span>
           </Link>
         </div>
+
+        {/* Complete Order Popup */}
+        {showCompletePopup && (
+          <div className="fixed inset-0 z-[200] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+            <div className="bg-[#15171E]/95 backdrop-blur-2xl border border-white/10 rounded-[28px] p-6 w-full max-w-[280px] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.8)] relative animate-scale-up text-center">
+              <div className="w-12 h-12 mx-auto bg-green-500/20 text-green-400 rounded-full flex items-center justify-center mb-4">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <h2 className="text-[16px] font-extrabold tracking-wide text-white/90 font-sans mb-1">
+                Meal Complete!
+              </h2>
+              <p className="text-[11px] text-neutral-400 mb-6 font-medium leading-relaxed">
+                Thank you for dining with us. We hope you enjoyed your experience!
+                <br /><span className="opacity-70 mt-1 block">Auto-closing in 2 mins</span>
+              </p>
+              
+              <div className="flex flex-col gap-2.5">
+                <button
+                  onClick={handleOrderMore}
+                  className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-[13px] font-bold tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none"
+                >
+                  Order More
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-bold tracking-wide active:scale-[0.98] transition-all cursor-pointer select-none"
+                >
+                  Close & Logout
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       </main>
     </div>
