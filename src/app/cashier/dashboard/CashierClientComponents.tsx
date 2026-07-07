@@ -194,7 +194,7 @@ export default function CashierClientDashboard({ initialRequests }: { initialReq
                             </div>
                             <div>
                                 <h4 className="text-amber-400 font-bold text-sm uppercase tracking-wider">{toast.message}</h4>
-                                <p className="text-white font-semibold mt-1">Table {toast.table} <span className="text-neutral-400 font-normal ml-2">(${toast.amount.toFixed(2)})</span></p>
+                                <p className="text-white font-semibold mt-1">Table {toast.table} <span className="text-neutral-400 font-normal ml-2">(Rs. {toast.amount.toFixed(2)})</span></p>
                             </div>
                         </motion.div>
                     ))}

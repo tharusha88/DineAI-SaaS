@@ -390,7 +390,7 @@ export default function SalesAnalytics({
                         return (
                           <div className="bg-gray-950 dark:bg-white text-white dark:text-gray-950 text-[11px] font-sans py-2.5 px-3.5 rounded-xl shadow-2xl border border-neutral-800 dark:border-neutral-200">
                             <div className="text-[9px] text-neutral-400 dark:text-neutral-500 uppercase tracking-widest font-bold mb-1">
-                              {timeFilter === 'daily' ? `${data.label} – ${data.subLabel}` : `${data.label} (${data.subLabel})`}
+                              {timeFilter === 'daily' ? `${data.label} – ${data.subLabel}` : `${data.label} (Rs. {data.subLabel})`}
                             </div>
                             <div className="text-primary font-black">{formatCurrency(data.revenue)}</div>
                           </div>

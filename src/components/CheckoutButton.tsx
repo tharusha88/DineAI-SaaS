@@ -444,7 +444,7 @@ export default function CheckoutButton({
                       disabled={isPending}
                       className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-[13px] font-semibold tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                     >
-                      {isPending ? 'Processing...' : `Pay Remaining ($${Math.max(0, total - totalPaid).toFixed(2)})`}
+                      {isPending ? 'Processing...' : `Pay Remaining (Rs. {Math.max(0, total - totalPaid).toFixed(2)})`}
                     </button>
 
                     <button
@@ -462,7 +462,7 @@ export default function CheckoutButton({
                         className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
                       >
                         <span>Pay My Items</span>
-                        <span className="text-[#FF5A26] font-bold">(${myItemsTotal.toFixed(2)})</span>
+                        <span className="text-[#FF5A26] font-bold">(Rs. {myItemsTotal.toFixed(2)})</span>
                       </button>
                     )}
                   </>
@@ -491,7 +491,7 @@ export default function CheckoutButton({
                         className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
                       >
                         <span>Pay My Items</span>
-                        <span className="text-[#FF5A26] font-bold">(${myItemsTotal.toFixed(2)})</span>
+                        <span className="text-[#FF5A26] font-bold">(Rs. {myItemsTotal.toFixed(2)})</span>
                       </button>
                     )}
                   </>
@@ -535,11 +535,11 @@ export default function CheckoutButton({
                 <div className="w-full bg-white/5 rounded-xl p-3 border border-white/5 space-y-1 font-sans">
                   <div className="flex justify-between text-[11px] text-neutral-400 font-semibold uppercase">
                     <span>Total Bill:</span>
-                    <span>${(total + 2.00).toFixed(2)}</span>
+                    <span>Rs. {(total + 2.00).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-[13px] text-neutral-200 font-bold uppercase">
                     <span>Your Share:</span>
-                    <span className="text-[#FF5A26]">${splitShareAmount.toFixed(2)}</span>
+                    <span className="text-[#FF5A26]">Rs. {splitShareAmount.toFixed(2)}</span>
                   </div>
                 </div>
 
@@ -548,7 +548,7 @@ export default function CheckoutButton({
                   disabled={isPending}
                   className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white font-semibold text-[13px] tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                 >
-                  {isPending ? 'Processing...' : `Pay $${splitShareAmount.toFixed(2)}`}
+                  {isPending ? 'Processing...' : `Pay ${splitShareAmount.toFixed(2)}`}
                 </button>
 
                 <button
