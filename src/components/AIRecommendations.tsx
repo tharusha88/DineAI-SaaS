@@ -370,7 +370,7 @@ export default function AIRecommendations({
                         className="text-[12px] font-sans font-bold"
                         style={{ color: '#FF5A26' }}
                       >
-                        ${rec.price.toFixed(2)}
+                        Rs. {rec.price.toFixed(2)}
                       </span>
 
                       <button

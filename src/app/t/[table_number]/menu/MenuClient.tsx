@@ -294,7 +294,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                       className="text-white font-sans font-semibold text-lg leading-none tracking-tight"
                       style={{ textShadow: '0 1px 8px rgba(0,0,0,0.7)' }}
                     >
-                      ${item.price.toFixed(2)}
+                      Rs. {item.price.toFixed(2)}
                     </p>
                     <div className="flex items-center gap-1 mt-0.5">
                       <Star size={9} className="fill-amber-400 text-amber-400" />
