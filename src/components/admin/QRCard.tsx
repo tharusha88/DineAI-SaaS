@@ -6,11 +6,12 @@ import { Download, Printer } from 'lucide-react';
 
 interface QRCardProps {
   tableNumber: string;
+  baseUrl: string;
 }
 
-export default function QRCard({ tableNumber }: QRCardProps) {
-  // Enforce customer app routing URL: http://localhost:3000/t/[table_number]
-  const qrUrl = `http://localhost:3000/t/${tableNumber}`;
+export default function QRCard({ tableNumber, baseUrl }: QRCardProps) {
+  // Enforce customer app routing URL based on provided base URL
+  const qrUrl = `${baseUrl}/t/${tableNumber}`;
 
   const downloadQR = () => {
     const canvas = document.getElementById(`qr-canvas-${tableNumber}`) as HTMLCanvasElement;

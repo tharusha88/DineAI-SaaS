@@ -67,7 +67,7 @@ export default async function KDSPage() {
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                 <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
                             </span>
-                            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-zinc-100 uppercase font-syne">
+                            <h1 className="text-xl md:text-2xl font-black tracking-tight text-zinc-100 uppercase">
                                 Kitchen Display System
                             </h1>
                         </div>
@@ -79,16 +79,16 @@ export default async function KDSPage() {
                     {/* Stats Summary */}
                     <div className="flex flex-wrap items-center gap-4">
                         <div className="bg-white/5 backdrop-blur-md border border-white/10 px-5 py-3 rounded-xl flex flex-col shadow-lg">
-                            <span className="text-zinc-400 text-xs uppercase tracking-wider font-semibold">Pending Queue</span>
-                            <span className="text-xl font-bold font-mono text-amber-400 mt-0.5 drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]">{pendingBatches.length} Batches</span>
+                            <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold">Pending Queue</span>
+                            <span className="text-lg font-black font-mono text-amber-400 mt-1 drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]">{pendingBatches.length} Batches</span>
                         </div>
                         <div className="bg-white/5 backdrop-blur-md border border-white/10 px-5 py-3 rounded-xl flex flex-col shadow-lg">
-                            <span className="text-zinc-400 text-xs uppercase tracking-wider font-semibold">Active Prep</span>
-                            <span className="text-xl font-bold font-mono text-[#f56e4e] mt-0.5 drop-shadow-[0_0_8px_rgba(184,58,27,0.3)]">{cookingBatches.length} Batches</span>
+                            <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold">Active Prep</span>
+                            <span className="text-lg font-black font-mono text-[#f56e4e] mt-1 drop-shadow-[0_0_8px_rgba(184,58,27,0.3)]">{cookingBatches.length} Batches</span>
                         </div>
                         <div className="bg-white/5 backdrop-blur-md border border-white/10 px-5 py-3 rounded-xl flex flex-col shadow-lg">
-                            <span className="text-zinc-400 text-xs uppercase tracking-wider font-semibold">Total Load</span>
-                            <span className="text-xl font-bold font-mono text-zinc-200 mt-0.5 drop-shadow-[0_0_8px_rgba(255,255,255,0.15)]">{batches.length} Batches</span>
+                            <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold">Total Load</span>
+                            <span className="text-lg font-black font-mono text-zinc-200 mt-1 drop-shadow-[0_0_8px_rgba(255,255,255,0.15)]">{batches.length} Batches</span>
                         </div>
                     </div>
                 </header>
@@ -111,11 +111,11 @@ export default async function KDSPage() {
                             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
                                 <div className="flex items-center gap-2.5">
                                     <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.8)]"></span>
-                                    <h2 className="text-xl font-bold font-syne tracking-wide text-zinc-200">
+                                    <h2 className="text-lg font-black tracking-tight text-zinc-200 uppercase">
                                         PENDING BATCHES
                                     </h2>
                                 </div>
-                                <span className="bg-amber-950/45 text-amber-400 font-mono text-xs px-2.5 py-1 rounded-full border border-amber-800/30">
+                                <span className="bg-amber-950/45 text-amber-400 font-mono text-[10px] px-3 py-1 rounded-full border border-amber-800/30 font-bold uppercase tracking-widest">
                                     {pendingBatches.length} batches
                                 </span>
                             </div>
@@ -139,15 +139,15 @@ export default async function KDSPage() {
                                             <div className="absolute -inset-px bg-gradient-to-b from-orange-500/10 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
                                             <div className="flex items-start justify-between gap-4">
                                                 <div>
-                                                    <span className="text-[10px] text-zinc-400 font-mono tracking-widest uppercase">
+                                                    <span className="text-[10px] text-zinc-400 font-mono tracking-widest uppercase font-bold">
                                                         Batch ID: {batch.id.slice(0, 8)}
                                                     </span>
-                                                    <h3 className="text-xl font-bold text-zinc-100 tracking-tight mt-0.5">
+                                                    <h3 className="text-lg font-black text-zinc-100 tracking-tight mt-1">
                                                         {getItemName(batch.menu_items, batch.item_id)}
                                                     </h3>
                                                 </div>
-                                                <div className="bg-[#B83A1B]/20 text-[#f56e4e] font-bold border border-[#B83A1B]/30 px-3.5 py-1 rounded-lg text-lg flex items-center gap-1.5 shadow-sm">
-                                                    <span className="text-xs font-semibold text-[#f56e4e]/70">QTY</span>
+                                                <div className="bg-[#B83A1B]/20 text-[#f56e4e] font-bold border border-[#B83A1B]/30 px-3.5 py-1.5 rounded-xl text-[15px] flex items-center gap-2 shadow-sm">
+                                                    <span className="text-[10px] font-extrabold text-[#f56e4e]/70 tracking-wider">QTY</span>
                                                     {batch.total_quantity}
                                                 </div>
                                             </div>
@@ -181,11 +181,11 @@ export default async function KDSPage() {
                             <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
                                 <div className="flex items-center gap-2.5">
                                     <span className="w-2.5 h-2.5 rounded-full bg-[#B83A1B] shadow-[0_0_8px_rgba(184,58,27,0.8)]"></span>
-                                    <h2 className="text-xl font-bold font-syne tracking-wide text-zinc-200">
+                                    <h2 className="text-lg font-black tracking-tight text-zinc-200 uppercase">
                                         ACTIVE PREPARATION
                                     </h2>
                                 </div>
-                                <span className="bg-[#B83A1B]/25 text-[#f56e4e] font-mono text-xs px-2.5 py-1 rounded-full border border-[#B83A1B]/35">
+                                <span className="bg-[#B83A1B]/25 text-[#f56e4e] font-mono text-[10px] px-3 py-1 rounded-full border border-[#B83A1B]/35 font-bold uppercase tracking-widest">
                                     {cookingBatches.length} cooking
                                 </span>
                             </div>
@@ -213,12 +213,12 @@ export default async function KDSPage() {
                                                         <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#B83A1B] animate-pulse shadow-[0_0_6px_#B83A1B]"></span>
                                                         Cooking Batch: {batch.id.slice(0, 8)}
                                                     </span>
-                                                    <h3 className="text-xl font-bold text-zinc-100 tracking-tight mt-0.5">
+                                                    <h3 className="text-lg font-black text-zinc-100 tracking-tight mt-1">
                                                         {getItemName(batch.menu_items, batch.item_id)}
                                                     </h3>
                                                 </div>
-                                                <div className="bg-[#B83A1B]/20 text-[#f56e4e] font-bold border border-[#B83A1B]/30 px-3.5 py-1 rounded-lg text-lg flex items-center gap-1.5 shadow-sm">
-                                                    <span className="text-xs font-semibold text-[#f56e4e]/70">QTY</span>
+                                                <div className="bg-[#B83A1B]/20 text-[#f56e4e] font-bold border border-[#B83A1B]/30 px-3.5 py-1.5 rounded-xl text-[15px] flex items-center gap-2 shadow-sm">
+                                                    <span className="text-[10px] font-extrabold text-[#f56e4e]/70 tracking-wider">QTY</span>
                                                     {batch.total_quantity}
                                                 </div>
                                             </div>

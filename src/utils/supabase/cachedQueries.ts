@@ -37,8 +37,9 @@ export async function getCachedTable(table_number: string) {
  */
 export async function getCachedMenuItems() {
   const now = Date.now();
+  const ttl = process.env.NODE_ENV === 'development' ? 5000 : 300000;
   
-  if (menuItemsCache && (now - menuItemsLastFetched < 300000)) {
+  if (menuItemsCache && (now - menuItemsLastFetched < ttl)) {
     return menuItemsCache;
   }
 

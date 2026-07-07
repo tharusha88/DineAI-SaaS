@@ -1,13 +1,19 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import QRCard from '@/components/admin/QRCard';
 import { Plus, Printer } from 'lucide-react';
+import { getBaseUrl } from '@/app/actions/urlActions';
 
 export default function QRCenterPage() {
   const [tablesList, setTablesList] = useState<string[]>(['01', '02', '03', '04', '05', '06']);
   const [newTableNum, setNewTableNum] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [baseUrl, setBaseUrl] = useState<string>('http://localhost:3000');
+
+  useEffect(() => {
+    getBaseUrl().then(setBaseUrl).catch(console.error);
+  }, []);
 
   const handleAddTable = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,7 +125,7 @@ export default function QRCenterPage() {
       {/* QR Grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 qr-grid">
         {tablesList.map((tblNum) => (
-          <QRCard key={tblNum} tableNumber={tblNum} />
+          <QRCard key={tblNum} tableNumber={tblNum} baseUrl={baseUrl} />
         ))}
       </div>
     </div>

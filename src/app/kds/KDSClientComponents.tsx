@@ -67,7 +67,7 @@ export function StartCookingButton({ batchId }: { batchId: string }) {
       whileHover={loading ? {} : { scale: 1.03, y: -2, boxShadow: "0 0 30px rgba(217,78,43,0.5)" }}
       whileTap={loading ? {} : ({ scale: 0.95, brightness: 0.9 } as any)}
       transition={{ type: "spring", stiffness: 500, damping: 15 }}
-      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-[#E65430] to-[#B83A1B] hover:to-[#A33115] text-[#F7F5F2] font-bold py-4 px-6 uppercase tracking-widest text-xs flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4),0_4px_12px_rgba(184,58,27,0.2)] hover:shadow-[0_0_25px_rgba(230,84,48,0.45)] transition-all duration-300 ease-out active:scale-[0.97] cursor-pointer select-none disabled:opacity-50"
+      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-[#E65430] to-[#B83A1B] hover:to-[#A33115] text-[#F7F5F2] font-bold py-3 px-5 uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4),0_4px_12px_rgba(184,58,27,0.2)] hover:shadow-[0_0_25px_rgba(230,84,48,0.45)] transition-all duration-300 ease-out active:scale-[0.97] cursor-pointer select-none disabled:opacity-50"
     >
       <div className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
       {loading ? (
@@ -108,7 +108,7 @@ export function CompleteBatchButton({ batchId, chefId }: { batchId: string; chef
       whileHover={loading || !chefId ? {} : { scale: 1.03, y: -2, boxShadow: "0 0 30px rgba(16,185,129,0.5)" }}
       whileTap={loading || !chefId ? {} : ({ scale: 0.95, brightness: 0.9 } as any)}
       transition={{ type: "spring", stiffness: 500, damping: 15 }}
-      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:to-emerald-800 text-white font-bold py-4 px-6 uppercase tracking-widest text-xs flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4),0_4px_12px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.45)] transition-all duration-300 ease-out active:scale-[0.97] cursor-pointer select-none disabled:opacity-50"
+      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:to-emerald-800 text-white font-bold py-3 px-5 uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4),0_4px_12px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.45)] transition-all duration-300 ease-out active:scale-[0.97] cursor-pointer select-none disabled:opacity-50"
     >
       <div className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
       {loading ? (
@@ -476,7 +476,7 @@ export function ChefWorkloadDisplay({ batches }: { batches: any[] }) {
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
         </span>
-        <h3 className="text-sm font-bold font-syne uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+        <h3 className="text-sm font-bold uppercase tracking-wide text-zinc-300 flex items-center gap-2">
           ⚖️ Real-time Cooking Load Balancer
         </h3>
       </div>
