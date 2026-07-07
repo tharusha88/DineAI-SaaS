@@ -529,7 +529,7 @@ export default function SuccessClient({
                 </div>
                 <span className="text-[10px] text-neutral-400 font-medium mt-1">
                   {paymentStatus === 'paid' && 'All shares paid successfully. Thank you!'}
-                  {paymentStatus === 'partial' && `Paid $${totalPaid.toFixed(2)} of $${total.toFixed(2)}`}
+                  {paymentStatus === 'partial' && `Paid ${totalPaid.toFixed(2)} of ${total.toFixed(2)}`}
                   {paymentStatus === 'pending' && 'Awaiting Cash/Manual Payment'}
                 </span>
               </div>
@@ -582,15 +582,15 @@ export default function SuccessClient({
             <div className="mt-6 pt-4 border-t border-dashed border-white/10 space-y-2.5 text-xs">
               <div className="flex justify-between text-neutral-400">
                 <span>Subtotal</span>
-                <span className="text-white font-bold">${subtotal.toFixed(2)}</span>
+                <span className="text-white font-bold">Rs. {subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-neutral-400">
                 <span>Service Fee</span>
-                <span className="text-white font-bold">${deliveryFee.toFixed(2)}</span>
+                <span className="text-white font-bold">Rs. {deliveryFee.toFixed(2)}</span>
               </div>
               <div className="flex justify-between items-center pt-3 border-t border-white/5">
                 <span className="font-bold text-neutral-200">Amount Charged</span>
-                <span className="text-base font-black text-[#FF5A26]">${total.toFixed(2)}</span>
+                <span className="text-base font-black text-[#FF5A26]">Rs. {total.toFixed(2)}</span>
               </div>
             </div>
           </div>

@@ -59,7 +59,7 @@ export default function AIRecommendations({
   cartItems = [],
   sessionId,
   tableNumber,
-  title = 'AI Suggested Pairings',
+  title = 'Perfect Pairings',
   excludeIds = [],
 }: AIRecommendationsProps) {
   const router = useRouter();
@@ -172,7 +172,7 @@ export default function AIRecommendations({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
-      aria-label="AI Suggested Pairings"
+      aria-label="Perfect Pairings"
     >
       {/* ── Section header ─────────────────────────────────────────────── */}
       <div className="flex items-center gap-2.5 px-5 mb-3.5">
@@ -193,7 +193,7 @@ export default function AIRecommendations({
             className="text-[9.5px] font-sans font-bold tracking-widest uppercase leading-none"
             style={{ color: 'rgba(255,90,38,0.75)' }}
           >
-            Smart AI
+            Chef's Magic
           </span>
           <h3 className="text-[14px] font-sans font-semibold text-white/92 leading-tight tracking-tight mt-0.5">
             {title}
@@ -212,7 +212,7 @@ export default function AIRecommendations({
             className="text-[8.5px] font-sans font-semibold uppercase tracking-widest"
             style={{ color: 'rgba(255,90,38,0.65)' }}
           >
-            AI Picks
+            Chef's Pick
           </span>
         </div>
       </div>

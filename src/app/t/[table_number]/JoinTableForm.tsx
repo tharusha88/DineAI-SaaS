@@ -299,7 +299,7 @@ export default function JoinTableForm({
             ref={handleRef}
             type="button"
             style={{
-              transform: `translateX(${dragX}px)`,
+              transform: `translateX(Rs. {dragX}px)`,
               transition: isDragging ? 'none' : 'transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)'
             }}
             disabled={isLoading}
