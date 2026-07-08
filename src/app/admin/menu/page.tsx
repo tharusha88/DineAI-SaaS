@@ -38,6 +38,7 @@ export default function MenuManagerPage() {
           category: item.category as MenuItem['category'],
           // Default to true if the available column doesn't exist or is null
           available: item.available ?? true,
+          popular: item.popular ?? false,
           image: item.image_url || '',
         }));
         setItems(mappedItems);
@@ -134,6 +135,7 @@ export default function MenuManagerPage() {
             category: itemData.category,
             image_url: itemData.image || '',
             available: itemData.available,
+            popular: itemData.popular,
           })
           .eq('id', itemData.id);
 
@@ -153,7 +155,7 @@ export default function MenuManagerPage() {
             category: itemData.category,
             image_url: itemData.image || '',
             available: itemData.available,
-            popular: false,
+            popular: itemData.popular || false,
           });
 
         if (error) {

@@ -375,7 +375,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
       {/* Partially paid status banner */}
       {totalPaid > 0 && (
         <div className="p-3 bg-[#FF5500]/10 border border-[#FF5500]/20 text-[#FF5500] text-[11px] rounded-2xl text-center font-bold animate-pulse mb-4 font-sans">
-          Partially Paid: ${totalPaid.toFixed(2)} of ${total.toFixed(2)} has been paid by your table. Please checkout to settle the remaining balance.
+          Partially Paid: Rs. {totalPaid.toFixed(2)} of Rs. {total.toFixed(2)} has been paid by your table. Please checkout to settle the remaining balance.
         </div>
       )}
 
@@ -425,7 +425,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
 
                 <div className="flex items-center justify-between mt-2">
                   <span className="font-sans font-black text-white text-base">
-                    ${item.price.toFixed(2)}
+                    Rs. {item.price.toFixed(2)}
                   </span>
 
                   {item.status === 'added' ? (
@@ -498,15 +498,15 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
       <div className="mt-8 space-y-3 font-sans text-sm select-none animate-slide-up delay-300 px-1">
         <div className="flex justify-between items-center">
           <span className="text-gray-300 font-medium">Subtotal</span>
-          <span className="font-bold text-white">${subtotal.toFixed(2)}</span>
+          <span className="font-bold text-white">Rs. {subtotal.toFixed(2)}</span>
         </div>
         <div className="flex justify-between items-center">
           <span className="text-gray-300 font-medium">Service Charge</span>
-          <span className="font-bold text-white">${deliveryFee.toFixed(2)}</span>
+          <span className="font-bold text-white">Rs. {deliveryFee.toFixed(2)}</span>
         </div>
         <div className="flex justify-between items-center pt-4 border-t border-white/10 mt-4">
           <span className="text-lg font-bold text-white">Total Amount</span>
-          <span className="text-2xl font-black text-white">${total.toFixed(2)}</span>
+          <span className="text-2xl font-black text-white">Rs. {total.toFixed(2)}</span>
         </div>
       </div>
 

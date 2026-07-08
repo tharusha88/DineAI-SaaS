@@ -2,6 +2,7 @@
 
 import crypto from 'crypto';
 import { supabaseAdmin } from '@/utils/supabase/admin';
+import { headers } from 'next/headers';
 
 interface InitiateFullPaymentResponse {
   success: boolean;
@@ -101,12 +102,18 @@ export async function initiateFullPayment(
 
     const guestNickname = guests && guests.length > 0 ? guests[0].nickname : 'Guest';
 
+    const headersList = await headers();
+    const host = headersList.get('x-forwarded-host') || headersList.get('host') || 'localhost:3000';
+    const protocol = headersList.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
+    const baseUrl = `${protocol}://${host}`;
+    const notifyBase = process.env.NGROK_URL || baseUrl;
+
     // 7. Construct and return payment object
     const paymentData = {
       merchant_id: merchantId,
-      return_url: `http://localhost:3000/t/${table_number}/success`,
-      cancel_url: `http://localhost:3000/t/${table_number}/cart`,
-      notify_url: 'http://localhost:3000/api/payhere/notify',
+      return_url: `${baseUrl}/t/${table_number}/success`,
+      cancel_url: `${baseUrl}/t/${table_number}/cart`,
+      notify_url: `${notifyBase}/api/payhere/notify`,
       order_id,
       items: 'DineAI Full Bill Payment',
       currency,
@@ -119,6 +126,8 @@ export async function initiateFullPayment(
       city: 'Colombo',
       country: 'Sri Lanka',
       hash: finalHash,
+      custom_1: session_id,
+      custom_2: 'FULL',
     };
 
     return {
@@ -211,14 +220,20 @@ export async function initiateSplitPayment(
 
     const guestNickname = guests && guests.length > 0 ? guests[0].nickname : 'Guest';
 
+    const headersList = await headers();
+    const host = headersList.get('x-forwarded-host') || headersList.get('host') || 'localhost:3000';
+    const protocol = headersList.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
+    const baseUrl = `${protocol}://${host}`;
+    const notifyBase = process.env.NGROK_URL || baseUrl;
+
     // 7. Construct and return payment object
     const paymentData = {
       merchant_id: merchantId,
-      return_url: `http://localhost:3000/t/${table_number}/success`,
-      cancel_url: `http://localhost:3000/t/${table_number}/cart`,
-      notify_url: 'http://localhost:3000/api/payhere/notify',
+      return_url: `${baseUrl}/t/${table_number}/success`,
+      cancel_url: `${baseUrl}/t/${table_number}/cart`,
+      notify_url: `${notifyBase}/api/payhere/notify`,
       order_id,
-      items: `DineAI Split Bill Payment (${splitCount}-way split)`,
+      items: `DineAI Split Bill Payment (Rs. {splitCount}-way split)`,
       currency,
       amount: formattedAmount,
       first_name: guestNickname,
@@ -229,6 +244,8 @@ export async function initiateSplitPayment(
       city: 'Colombo',
       country: 'Sri Lanka',
       hash: finalHash,
+      custom_1: session_id,
+      custom_2: 'SPLIT',
     };
 
     return {
@@ -327,12 +344,18 @@ export async function initiateRemainingPayment(
 
     const guestNickname = guests && guests.length > 0 ? guests[0].nickname : 'Guest';
 
+    const headersList = await headers();
+    const host = headersList.get('x-forwarded-host') || headersList.get('host') || 'localhost:3000';
+    const protocol = headersList.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
+    const baseUrl = `${protocol}://${host}`;
+    const notifyBase = process.env.NGROK_URL || baseUrl;
+
     // 7. Construct and return payment object
     const paymentData = {
       merchant_id: merchantId,
-      return_url: `http://localhost:3000/t/${table_number}/success`,
-      cancel_url: `http://localhost:3000/t/${table_number}/cart`,
-      notify_url: 'http://localhost:3000/api/payhere/notify',
+      return_url: `${baseUrl}/t/${table_number}/success`,
+      cancel_url: `${baseUrl}/t/${table_number}/cart`,
+      notify_url: `${notifyBase}/api/payhere/notify`,
       order_id,
       items: 'DineAI Remaining Bill Payment',
       currency,
@@ -345,6 +368,8 @@ export async function initiateRemainingPayment(
       city: 'Colombo',
       country: 'Sri Lanka',
       hash: finalHash,
+      custom_1: session_id,
+      custom_2: 'REMAINING',
     };
 
     return {
@@ -443,13 +468,19 @@ export async function initiateMyItemsPayment(
     const hashString = merchantId + order_id + formattedAmount + currency + hashedSecret;
     const finalHash = crypto.createHash('md5').update(hashString).digest('hex').toUpperCase();
 
+    const headersList = await headers();
+    const host = headersList.get('x-forwarded-host') || headersList.get('host') || 'localhost:3000';
+    const protocol = headersList.get('x-forwarded-proto') || (host.includes('localhost') ? 'http' : 'https');
+    const baseUrl = `${protocol}://${host}`;
+    const notifyBase = process.env.NGROK_URL || baseUrl;
+
     const paymentData = {
       merchant_id: merchantId,
-      return_url: `http://localhost:3000/t/${table_number}/success`,
-      cancel_url: `http://localhost:3000/t/${table_number}/cart`,
-      notify_url: 'http://localhost:3000/api/payhere/notify',
+      return_url: `${baseUrl}/t/${table_number}/success`,
+      cancel_url: `${baseUrl}/t/${table_number}/cart`,
+      notify_url: `${notifyBase}/api/payhere/notify`,
       order_id,
-      items: `DineAI Guest Items Payment (${guest.nickname})`,
+      items: `DineAI Guest Items Payment (Rs. {guest.nickname})`,
       currency,
       amount: formattedAmount,
       first_name: guest.nickname,
@@ -460,6 +491,8 @@ export async function initiateMyItemsPayment(
       city: 'Colombo',
       country: 'Sri Lanka',
       hash: finalHash,
+      custom_1: session_id,
+      custom_2: `MY_ITEMS_${guest.id}`,
     };
 
     return {
@@ -470,5 +503,167 @@ export async function initiateMyItemsPayment(
   } catch (err) {
     console.error('Unhandled error in initiateMyItemsPayment:', err);
     return { success: false, error: 'An unexpected payment server error occurred.' };
+  }
+}
+
+/**
+ * Called from the success page when PayHere redirects back with an order_id.
+ * This records the payment and marks the relevant cart items as paid.
+ * The order_id format tells us the payment type:
+ *   Order-Full-* | Order-Split-* | Order-Remaining-* | Order-Mine-*
+ */
+export async function recordPayHereReturn(
+  order_id: string,
+  session_id: string,
+  guest_token: string
+): Promise<{ success: boolean; error?: string; alreadyRecorded?: boolean }> {
+  try {
+    // 1. Check if this order_id was already recorded (idempotency)
+    const { data: existing } = await supabaseAdmin
+      .from('payments')
+      .select('id')
+      .eq('session_id', session_id)
+      .like('payment_method', `payhere%`)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    // If a payment already exists from this session that was made very recently (within 5 mins), skip
+    // We use order_id stored or just check for existing same amount payment
+    // Better: check by checking a unique column. For now we use a 5-minute dedup window.
+    // Actually: PayHere return_url is hit every time user visits /success?order_id=..
+    // We store order_id in payment_method to make it unique
+    const { data: exactExisting } = await supabaseAdmin
+      .from('payments')
+      .select('id')
+      .eq('session_id', session_id)
+      .eq('payment_method', `payhere:${order_id}`)
+      .maybeSingle();
+
+    if (exactExisting) {
+      return { success: true, alreadyRecorded: true };
+    }
+
+    // 2. Verify guest token
+    const { data: guest, error: guestError } = await supabaseAdmin
+      .from('guests')
+      .select('id')
+      .eq('session_id', session_id)
+      .eq('guest_token', guest_token)
+      .maybeSingle();
+
+    if (guestError || !guest) {
+      return { success: false, error: 'Guest session not verified.' };
+    }
+
+    // 3. Determine payment type and amount from order_id
+    const isMyItems = order_id.includes('Order-Mine-');
+    const isFull = order_id.includes('Order-Full-');
+    const isSplit = order_id.includes('Order-Split-');
+    const isRemaining = order_id.includes('Order-Remaining-');
+
+    // 4. Calculate the amount that was paid
+    let amountPaid = 0;
+
+    if (isMyItems) {
+      // Fetch unpaid cart items for this guest
+      const { data: cartItems } = await supabaseAdmin
+        .from('cart_items')
+        .select('item_id, quantity')
+        .eq('session_id', session_id)
+        .eq('guest_id', guest.id)
+        .eq('is_paid', false)
+        .in('status', ['added', 'ordered', 'served']);
+
+      const { data: menuItems } = await supabaseAdmin
+        .from('menu_items')
+        .select('id, price');
+
+      if (cartItems && menuItems) {
+        for (const item of cartItems) {
+          const menu = menuItems.find((m) => m.id === item.item_id);
+          if (menu) amountPaid += Number(menu.price) * item.quantity;
+        }
+      }
+
+      // Add proportional delivery fee
+      const { count: guestCount } = await supabaseAdmin
+        .from('guests')
+        .select('id', { count: 'exact', head: true })
+        .eq('session_id', session_id);
+      const splitGuestCount = guestCount && guestCount > 0 ? guestCount : 1;
+      amountPaid += 2.00 / splitGuestCount;
+    } else {
+      // Full / Split / Remaining - calculate total session bill
+      const { data: cartItems } = await supabaseAdmin
+        .from('cart_items')
+        .select('item_id, quantity')
+        .eq('session_id', session_id)
+        .in('status', ['added', 'ordered', 'served']);
+
+      const { data: menuItems } = await supabaseAdmin
+        .from('menu_items')
+        .select('id, price');
+
+      let subtotal = 0;
+      if (cartItems && menuItems) {
+        for (const item of cartItems) {
+          const menu = menuItems.find((m) => m.id === item.item_id);
+          if (menu) subtotal += Number(menu.price) * item.quantity;
+        }
+      }
+      subtotal += 2.00; // delivery fee
+
+      if (isSplit) {
+        // Parse split count from order_id if possible, default to 2
+        amountPaid = subtotal / 2;
+      } else {
+        // Full or remaining - fetch existing payments to deduct
+        const { data: existingPayments } = await supabaseAdmin
+          .from('payments')
+          .select('amount')
+          .eq('session_id', session_id);
+        const totalPaid = (existingPayments || []).reduce((s, p) => s + Number(p.amount), 0);
+        amountPaid = Math.max(0, subtotal - totalPaid);
+      }
+    }
+
+    if (amountPaid <= 0) amountPaid = 1; // Minimum safeguard
+
+    // 5. Insert payment record with order_id as unique key in payment_method
+    const { error: insertError } = await supabaseAdmin
+      .from('payments')
+      .insert({
+        session_id,
+        amount: parseFloat(amountPaid.toFixed(2)),
+        payment_method: `payhere:${order_id}`,
+      });
+
+    if (insertError) {
+      console.error('Error inserting payment from return URL:', insertError);
+      return { success: false, error: 'Failed to record payment.' };
+    }
+
+    // 6. Mark cart items as paid based on payment type
+    if (isMyItems) {
+      await supabaseAdmin
+        .from('cart_items')
+        .update({ is_paid: true })
+        .eq('session_id', session_id)
+        .eq('guest_id', guest.id)
+        .eq('is_paid', false);
+    } else if (isFull || isRemaining) {
+      await supabaseAdmin
+        .from('cart_items')
+        .update({ is_paid: true })
+        .eq('session_id', session_id)
+        .eq('is_paid', false);
+    }
+    // For split, don't mark all as paid - just record the partial payment
+
+    return { success: true };
+  } catch (err) {
+    console.error('Unhandled error in recordPayHereReturn:', err);
+    return { success: false, error: 'An unexpected error occurred.' };
   }
 }

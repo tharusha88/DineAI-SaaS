@@ -10,14 +10,15 @@ let menuItemsLastFetched = 0;
  * Uses a memory Map which bypasses Next.js 2MB cache serialization limits.
  */
 export async function getCachedTable(table_number: string) {
-  if (tableCache.has(table_number)) {
-    return tableCache.get(table_number)!;
+  const normalizedKey = table_number.toUpperCase();
+  if (tableCache.has(normalizedKey)) {
+    return tableCache.get(normalizedKey)!;
   }
 
   const { data, error } = await supabaseAdmin
     .from('tables')
     .select('id')
-    .eq('table_number', table_number)
+    .ilike('table_number', table_number)
     .maybeSingle();
 
   if (error || !data) {
@@ -25,7 +26,7 @@ export async function getCachedTable(table_number: string) {
     return null;
   }
 
-  tableCache.set(table_number, data);
+  tableCache.set(normalizedKey, data);
   return data;
 }
 
@@ -36,8 +37,9 @@ export async function getCachedTable(table_number: string) {
  */
 export async function getCachedMenuItems() {
   const now = Date.now();
+  const ttl = process.env.NODE_ENV === 'development' ? 5000 : 300000;
   
-  if (menuItemsCache && (now - menuItemsLastFetched < 300000)) {
+  if (menuItemsCache && (now - menuItemsLastFetched < ttl)) {
     return menuItemsCache;
   }
 

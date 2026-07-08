@@ -99,6 +99,7 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
   const [submittingReview, setSubmittingReview] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [isProcessing, setIsProcessing] = useState<'add' | 'order' | null>(null);
 
   // framer-motion handles all entrance animations declaratively — no manual state needed
 
@@ -219,25 +220,30 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
     return { rating: ((charSum % 5) * 0.1 + 4.5).toFixed(1), reviews: Math.floor((charSum * 7) % 400 + 80) };
   }, [item, localRating, localReviewsCount]);
 
-  // ── Cart action (Optimistic & Background Sync) ─────────────────────────────
-  const handleAction = (type: 'add' | 'order') => {
+  // ── Cart action (Wait for DB sync before navigating) ─────────────────────
+  const handleAction = async (type: 'add' | 'order') => {
     setError(null);
     const guestToken = localStorage.getItem('dineai_guest_token');
     if (!guestToken) { setError('Session expired. Please join the table again.'); return; }
     
-    // 1. Instant Navigation & Optimistic UI Update
-    if (type === 'order') {
-      router.push(`/t/${tableNumber}/cart`);
-    } else {
-      router.push(`/t/${tableNumber}/menu`, {
-        transitionTypes: ['nav-back'],
-      });
-    }
+    setIsProcessing(type);
 
-    // 2. Background Sync (Fire and Forget)
-    addToCart({ sessionId, guestToken, itemId: item.id, quantity }).catch(err => {
-      console.error('Failed to background sync cart item:', err);
-    });
+    try {
+      await addToCart({ sessionId, guestToken, itemId: item.id, quantity });
+      
+      if (type === 'order') {
+        router.push(`/t/${tableNumber}/cart`);
+      } else {
+        router.push(`/t/${tableNumber}/menu`, {
+          transitionTypes: ['nav-back'],
+        });
+      }
+    } catch (err) {
+      console.error('Failed to sync cart item:', err);
+      setError('Failed to process action. Please try again.');
+    } finally {
+      setIsProcessing(null);
+    }
   };
 
   // ── Back navigation removed in favor of native Link prefetching ──────────
@@ -443,7 +449,7 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
                   className="font-sans font-semibold text-xl leading-none tracking-tight"
                   style={{ color: '#FF5A26' }}
                 >
-                  ${item.price.toFixed(2)}
+                  Rs. {item.price.toFixed(2)}
                 </span>
 
                 {/* Rating */}
@@ -570,27 +576,35 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
             <button
               type="button"
               onClick={() => handleAction('add')}
-              className="flex-1 h-9 px-3 whitespace-nowrap flex items-center justify-center text-white/80 font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer focus:outline-none"
+              disabled={isProcessing !== null}
+              className="flex-1 h-9 px-3 whitespace-nowrap flex items-center justify-center text-white/80 font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer focus:outline-none disabled:opacity-50"
               style={{
                 background: 'rgba(255,255,255,0.06)',
                 backdropFilter: 'blur(12px)',
                 border: '1px solid rgba(255,255,255,0.12)',
               }}
             >
-              Add to Cart
+              {isProcessing === 'add' ? (
+                <span className="animate-spin w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full"></span>
+              ) : 'Add to Cart'}
             </button>
 
             {/* ── Order Now ──────────────────────────────────────── */}
             <button
               type="button"
               onClick={() => handleAction('order')}
-              className="flex-[1.2] h-9 px-3 whitespace-nowrap flex items-center justify-center gap-1.5 text-white font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer focus:outline-none hover:brightness-110"
+              disabled={isProcessing !== null}
+              className="flex-[1.2] h-9 px-3 whitespace-nowrap flex items-center justify-center gap-1.5 text-white font-semibold rounded-full text-[10px] uppercase tracking-wide transition-all active:scale-[0.97] cursor-pointer focus:outline-none hover:brightness-110 disabled:opacity-50"
               style={{
                 background: '#FF5A26',
                 boxShadow: '0 0 24px rgba(255,90,38,0.35), 0 4px 16px rgba(255,90,38,0.20)',
               }}
             >
-              <><span>Order Now</span><ArrowRight size={14} strokeWidth={2.5} /></>
+              {isProcessing === 'order' ? (
+                <span className="animate-spin w-4 h-4 border-2 border-white/30 border-t-white rounded-full"></span>
+              ) : (
+                <><span>Order Now</span><ArrowRight size={14} strokeWidth={2.5} /></>
+              )}
             </button>
           </div>
         </div>

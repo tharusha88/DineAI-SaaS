@@ -142,7 +142,7 @@ export default function FloatingCartBar({ session_id, menuItems, tableNumber }: 
         {/* Right: price + CTA button */}
         <div className="flex items-center gap-3">
           <span className="font-sans font-semibold text-white/90 text-[15px] tracking-tight">
-            ${totals.totalPrice.toFixed(2)}
+            Rs. {totals.totalPrice.toFixed(2)}
           </span>
 
           {/* Glowing action button */}

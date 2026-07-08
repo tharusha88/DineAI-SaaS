@@ -12,11 +12,11 @@ interface PageProps {
 export default async function TablePage({ params }: PageProps) {
   const { table_number } = await params;
 
-  // 1. Fetch table details where table_number matches the URL parameter
+  // 1. Fetch table details where table_number matches the URL parameter (case-insensitive)
   const { data: table, error: tableError } = await supabase
     .from('tables')
     .select('*')
-    .eq('table_number', table_number)
+    .ilike('table_number', table_number)
     .maybeSingle();
 
   // 2. Render Sleek, Mobile-First 'Table Not Found' Error UI if table doesn't exist
@@ -68,7 +68,7 @@ export default async function TablePage({ params }: PageProps) {
   const backgroundImage = (table as any).background_image_url || '/landing_burger.png';
 
   return (
-    <main className="flex-1 flex flex-col items-center justify-between pt-12 pb-8 px-6 bg-black text-white relative overflow-y-auto w-full h-full select-none">
+    <main className="flex-1 flex flex-col items-center justify-between pt-12 pb-8 px-6 bg-black text-white relative overflow-y-auto w-full select-none">
       {/* Full Screen Glowing Food Background */}
       <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden select-none">
         {/* Background Image */}

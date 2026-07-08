@@ -254,7 +254,7 @@ export default function MenuContainer({ tableNumber }: MenuContainerProps) {
                           {item.name}
                         </h3>
                         <span className="font-black text-primary text-sm shrink-0">
-                          ${item.price.toFixed(2)}
+                          Rs. {item.price.toFixed(2)}
                         </span>
                       </div>
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-relaxed">

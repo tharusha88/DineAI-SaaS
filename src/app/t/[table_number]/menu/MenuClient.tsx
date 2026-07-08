@@ -16,7 +16,6 @@ import {
 import { MenuItem } from './menuData';
 import { supabase } from '@/utils/supabase/client';
 import CallWaiterButton from '@/components/CallWaiterButton';
-import CallWaiterFAB from '@/components/CallWaiterFAB';
 
 // ─── Image with graceful fallback ──────────────────────────────────────────
 function MenuImage({ src, alt }: { src: string; alt: string }) {
@@ -120,14 +119,14 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
     }, 0);
   }, [cartItems]);
 
-  // Filter items by category
+  // Filter and sort items by name
   const filteredItems = useMemo(() => {
-    return menuItems.filter((item) =>
-      selectedCategory === 'Popular' ? item.popular : item.category === selectedCategory
-    );
+    return menuItems
+      .filter((item) =>
+        selectedCategory === 'Popular' ? item.popular : item.category === selectedCategory
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [selectedCategory, menuItems]);
-
-
 
   return (
     <div
@@ -295,7 +294,7 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
                       className="text-white font-sans font-semibold text-lg leading-none tracking-tight"
                       style={{ textShadow: '0 1px 8px rgba(0,0,0,0.7)' }}
                     >
-                      ${item.price.toFixed(2)}
+                      Rs. {item.price.toFixed(2)}
                     </p>
                     <div className="flex items-center gap-1 mt-0.5">
                       <Star size={9} className="fill-amber-400 text-amber-400" />
@@ -349,7 +348,6 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
           )}
         </div>
       </main>
-      <CallWaiterFAB tableNumber={tableNumber} sessionId={sessionId} />
     </div>
   );
 }
