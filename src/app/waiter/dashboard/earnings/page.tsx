@@ -63,6 +63,7 @@ export default function WaiterEarningsPage() {
     const basePayRate = 5000; // Rs. 5000 Daily Shift Base
 
     useEffect(() => {
+        let channel: any = null;
         const fetchWaiterSession = async () => {
             try {
                 setLoading(true);
@@ -80,6 +81,29 @@ export default function WaiterEarningsPage() {
                     if (earningsData) {
                         setEarningsList(earningsData);
                     }
+
+                    // Subscribe to real-time updates for waiter_earnings
+                    channel = supabase
+                        .channel(`waiter_earnings_realtime_${user.id}`)
+                        .on(
+                            'postgres_changes',
+                            {
+                                event: 'INSERT',
+                                schema: 'public',
+                                table: 'waiter_earnings',
+                                filter: `waiter_id=eq.${user.id}`
+                            },
+                            (payload: any) => {
+                                console.log("Real-time tip received:", payload.new);
+                                if (payload.new && payload.new.waiter_id === user.id) {
+                                    setEarningsList(prev => {
+                                        if (prev.some(item => item.id === payload.new.id)) return prev;
+                                        return [payload.new, ...prev];
+                                    });
+                                }
+                            }
+                        )
+                        .subscribe();
                 }
             } catch (err: any) {
                 console.error("Failed to load waiter session or earnings:", err);
@@ -89,6 +113,12 @@ export default function WaiterEarningsPage() {
             }
         };
         fetchWaiterSession();
+
+        return () => {
+            if (channel) {
+                supabase.removeChannel(channel);
+            }
+        };
     }, []);
 
     const handleLogout = async () => {

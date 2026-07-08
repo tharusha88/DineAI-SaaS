@@ -39,31 +39,107 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Missing session_id' }, { status: 400 });
       }
 
-      // Check if payment already exists
-      const { data: existingPayment } = await supabaseAdmin
-        .from('payments')
-        .select('id')
-        .eq('transaction_id', payment_id)
+      // Fetch assigned_waiter_id and table_number for this session
+      const { data: sessionInfo } = await supabaseAdmin
+        .from('sessions')
+        .select('table_id')
+        .eq('id', sessionId)
         .maybeSingle();
 
-      if (existingPayment) {
-        return NextResponse.json({ success: true, message: 'Already processed' }, { status: 200 });
+      let waiterId = null;
+      let tableNumber = '';
+      if (sessionInfo?.table_id) {
+        const { data: tableInfo } = await supabaseAdmin
+          .from('tables')
+          .select('assigned_waiter_id, table_number')
+          .eq('id', sessionInfo.table_id)
+          .maybeSingle();
+        if (tableInfo) {
+          waiterId = tableInfo.assigned_waiter_id;
+          tableNumber = tableInfo.table_number;
+        }
       }
 
-      // Insert payment record
-      const { error: insertError } = await supabaseAdmin
-        .from('payments')
-        .insert({
-          session_id: sessionId,
-          amount: parseFloat(payhere_amount),
-          payment_method: 'payhere',
-          transaction_id: payment_id,
-          status: 'completed',
-        });
+      const tipMatch = order_id.match(/-Tip-([\d.]+)/);
+      const tipAmount = tipMatch ? parseFloat(tipMatch[1]) : 0;
 
-      if (insertError) {
-        console.error('Error inserting payment:', insertError);
+      // Check if payment already exists with this order_id
+      const { data: existingByOrderId } = await supabaseAdmin
+        .from('payments')
+        .select('id, transaction_id')
+        .eq('payment_method', `payhere:${order_id}`)
+        .maybeSingle();
+
+      let paymentError = null;
+
+      if (existingByOrderId) {
+        // Update transaction_id and status if not already set
+        if (!existingByOrderId.transaction_id) {
+          const { error: updateError } = await supabaseAdmin
+            .from('payments')
+            .update({
+              transaction_id: payment_id,
+              status: 'completed',
+              tip_amount: tipAmount,
+              waiter_id: waiterId
+            })
+            .eq('id', existingByOrderId.id);
+          if (updateError) paymentError = updateError;
+        }
+      } else {
+        // Check by transaction_id as well
+        const { data: existingByTxId } = await supabaseAdmin
+          .from('payments')
+          .select('id')
+          .eq('transaction_id', payment_id)
+          .maybeSingle();
+
+        if (existingByTxId) {
+          return NextResponse.json({ success: true, message: 'Already processed' }, { status: 200 });
+        }
+
+        // Insert new payment record
+        const { error: insertError } = await supabaseAdmin
+          .from('payments')
+          .insert({
+            session_id: sessionId,
+            amount: parseFloat(payhere_amount),
+            payment_method: `payhere:${order_id}`,
+            transaction_id: payment_id,
+            status: 'completed',
+            tip_amount: tipAmount,
+            waiter_id: waiterId
+          });
+        if (insertError) paymentError = insertError;
+      }
+
+      if (paymentError) {
+        console.error('Error inserting/updating payment:', paymentError);
         return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 });
+      }
+
+      // Insert into waiter_earnings if waiter assigned and tip > 0
+      if (waiterId && tipAmount > 0) {
+        const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+        const { data: existingEarning } = await supabaseAdmin
+          .from('waiter_earnings')
+          .select('id')
+          .eq('waiter_id', waiterId)
+          .eq('table_number', tableNumber)
+          .eq('tip_amount', tipAmount)
+          .gte('created_at', fiveMinutesAgo)
+          .limit(1);
+
+        if (!existingEarning || existingEarning.length === 0) {
+          await supabaseAdmin
+            .from('waiter_earnings')
+            .insert({
+              waiter_id: waiterId,
+              table_number: tableNumber || 'Unknown',
+              bill_total: parseFloat(payhere_amount),
+              tip_amount: tipAmount
+            });
+        }
       }
 
       // Handle specific payment types based on custom_2

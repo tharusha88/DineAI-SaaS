@@ -40,6 +40,27 @@ export default function CheckoutButton({
   const [showSplitSelector, setShowSplitSelector] = useState(false);
   const [splitCount, setSplitCount] = useState(2);
   const [orderSuccess, setOrderSuccess] = useState(false);
+  
+  const [selectedTip, setSelectedTip] = useState<number>(0);
+  const [customTipAmount, setCustomTipAmount] = useState<string>('');
+
+  const getTipAmountForMode = (mode: 'full' | 'split' | 'remaining' | 'myItems') => {
+    let base = 0;
+    if (mode === 'full') {
+      base = total;
+    } else if (mode === 'split') {
+      base = total / splitCount;
+    } else if (mode === 'remaining') {
+      base = Math.max(0, total - totalPaid);
+    } else if (mode === 'myItems') {
+      base = myItemsTotal;
+    }
+
+    if (selectedTip === -1) {
+      return Number(customTipAmount) || 0;
+    }
+    return (base * selectedTip) / 100;
+  };
 
   // 🔄 Common helper function to securely route items to the KDS
   const safeRouteToKDS = async (orderedItems: any[]) => {
@@ -141,7 +162,7 @@ export default function CheckoutButton({
           await safeRouteToKDS(orderResult.orderedItems);
         }
 
-        const result = await initiateFullPayment(session_id, tableNumber);
+        const result = await initiateFullPayment(session_id, tableNumber, getTipAmountForMode('full'));
 
         if (result.success && result.paymentData) {
           setIsModalOpen(false);
@@ -183,7 +204,7 @@ export default function CheckoutButton({
           await safeRouteToKDS(orderResult.orderedItems);
         }
 
-        const result = await initiateSplitPayment(session_id, tableNumber, splitCount);
+        const result = await initiateSplitPayment(session_id, tableNumber, splitCount, getTipAmountForMode('split'));
 
         if (result.success && result.paymentData) {
           setIsModalOpen(false);
@@ -228,7 +249,7 @@ export default function CheckoutButton({
           await safeRouteToKDS(orderResult.orderedItems);
         }
 
-        const result = await initiateRemainingPayment(session_id, tableNumber);
+        const result = await initiateRemainingPayment(session_id, tableNumber, getTipAmountForMode('remaining'));
 
         if (result.success && result.paymentData) {
           setIsModalOpen(false);
@@ -270,7 +291,7 @@ export default function CheckoutButton({
           await safeRouteToKDS(orderResult.orderedItems);
         }
 
-        const result = await initiateMyItemsPayment(session_id, guestToken, tableNumber);
+        const result = await initiateMyItemsPayment(session_id, guestToken, tableNumber, getTipAmountForMode('myItems'));
 
         if (result.success && result.paymentData) {
           setIsModalOpen(false);
@@ -437,6 +458,58 @@ export default function CheckoutButton({
 
             {!showSplitSelector ? (
               <div className="flex flex-col gap-2">
+                {/* Premium Tipping Row/Grid */}
+                <div className="mb-3 bg-white/5 border border-white/5 rounded-2xl p-2.5">
+                  <p className="text-[9px] text-neutral-400 font-bold uppercase tracking-wider mb-2 text-center select-none">
+                    Support our Waiter
+                  </p>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[
+                      { label: '0%', value: 0 },
+                      { label: '5%', value: 5 },
+                      { label: '10%', value: 10 },
+                      { label: '15%', value: 15 },
+                      { label: 'Custom', value: -1 }
+                    ].map((opt) => {
+                      const isActive = selectedTip === opt.value;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() => setSelectedTip(opt.value)}
+                          className={`text-[9px] font-bold py-1.5 rounded-lg border transition-all cursor-pointer select-none text-center ${
+                            isActive
+                              ? 'bg-[#FF5A26] border-[#FF5A26] text-white shadow-[0_0_8px_rgba(255,90,38,0.3)]'
+                              : 'bg-[#1C1F26] border-white/5 text-neutral-300 hover:bg-white/5'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedTip === -1 && (
+                    <div className="mt-2 animate-fade-in">
+                      <input
+                        type="number"
+                        placeholder="Enter custom tip (Rs.)"
+                        value={customTipAmount}
+                        onChange={(e) => setCustomTipAmount(e.target.value)}
+                        className="w-full bg-[#1C1F26] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#FF5A26] text-center"
+                      />
+                    </div>
+                  )}
+
+                  <div className="text-center mt-1.5 min-h-[14px]">
+                    {getTipAmountForMode(totalPaid > 0 ? 'remaining' : 'full') > 0 && (
+                      <span className="text-[9px] text-emerald-400 font-bold">
+                        + Rs. {getTipAmountForMode(totalPaid > 0 ? 'remaining' : 'full').toFixed(2)} Tip added
+                      </span>
+                    )}
+                  </div>
+                </div>
+
                 {totalPaid > 0 ? (
                   <>
                     <button
@@ -444,7 +517,7 @@ export default function CheckoutButton({
                       disabled={isPending}
                       className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-[13px] font-semibold tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                     >
-                      {isPending ? 'Processing...' : `Pay Remaining (Rs. {Math.max(0, total - totalPaid).toFixed(2)})`}
+                      {isPending ? 'Processing...' : `Pay Remaining (Rs. ${(Math.max(0, total - totalPaid) + getTipAmountForMode('remaining')).toFixed(2)})`}
                     </button>
 
                     <button
@@ -462,7 +535,7 @@ export default function CheckoutButton({
                         className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
                       >
                         <span>Pay My Items</span>
-                        <span className="text-[#FF5A26] font-bold">(Rs. {myItemsTotal.toFixed(2)})</span>
+                        <span className="text-[#FF5A26] font-bold">(Rs. {(myItemsTotal + getTipAmountForMode('myItems')).toFixed(2)})</span>
                       </button>
                     )}
                   </>
@@ -473,7 +546,7 @@ export default function CheckoutButton({
                       disabled={isPending}
                       className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-[13px] font-semibold tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                     >
-                      {isPending ? 'Processing...' : 'Pay Full Bill'}
+                      {isPending ? 'Processing...' : `Pay Full Bill (Rs. ${(total + getTipAmountForMode('full')).toFixed(2)})`}
                     </button>
 
                     <button
@@ -491,7 +564,7 @@ export default function CheckoutButton({
                         className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
                       >
                         <span>Pay My Items</span>
-                        <span className="text-[#FF5A26] font-bold">(Rs. {myItemsTotal.toFixed(2)})</span>
+                        <span className="text-[#FF5A26] font-bold">(Rs. {(myItemsTotal + getTipAmountForMode('myItems')).toFixed(2)})</span>
                       </button>
                     )}
                   </>
@@ -537,9 +610,19 @@ export default function CheckoutButton({
                     <span>Total Bill:</span>
                     <span>Rs. {(total + 2.00).toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between text-[13px] text-neutral-200 font-bold uppercase">
+                  <div className="flex justify-between text-[11px] text-neutral-400 font-semibold uppercase">
                     <span>Your Share:</span>
-                    <span className="text-[#FF5A26]">Rs. {splitShareAmount.toFixed(2)}</span>
+                    <span>Rs. {splitShareAmount.toFixed(2)}</span>
+                  </div>
+                  {getTipAmountForMode('split') > 0 && (
+                    <div className="flex justify-between text-[11px] text-neutral-400 font-semibold uppercase">
+                      <span>Selected Tip:</span>
+                      <span className="text-emerald-400">Rs. {getTipAmountForMode('split').toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-[13px] text-neutral-200 font-bold uppercase">
+                    <span>Total Share:</span>
+                    <span className="text-[#FF5A26]">Rs. {(splitShareAmount + getTipAmountForMode('split')).toFixed(2)}</span>
                   </div>
                 </div>
 
@@ -548,7 +631,7 @@ export default function CheckoutButton({
                   disabled={isPending}
                   className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white font-semibold text-[13px] tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                 >
-                  {isPending ? 'Processing...' : `Pay Rs. ${splitShareAmount.toFixed(2)}`}
+                  {isPending ? 'Processing...' : `Pay Rs. ${(splitShareAmount + getTipAmountForMode('split')).toFixed(2)}`}
                 </button>
 
                 <button

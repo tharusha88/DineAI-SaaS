@@ -29,7 +29,8 @@ interface InitiateFullPaymentResponse {
 
 export async function initiateFullPayment(
   session_id: string,
-  table_number: string
+  table_number: string,
+  tipAmount = 0
 ): Promise<InitiateFullPaymentResponse> {
   try {
     // 1. Fetch ordered/added/served cart items
@@ -74,7 +75,7 @@ export async function initiateFullPayment(
     // Add service/delivery fee (matching layout calculations)
     const deliveryFee = 2.00;
     const USD_TO_LKR_RATE = 300;
-    const finalAmount = (totalAmount + deliveryFee) * USD_TO_LKR_RATE;
+    const finalAmount = (totalAmount + deliveryFee + tipAmount) * USD_TO_LKR_RATE;
 
     // 4. Retrieve PayHere environment credentials
     const merchantId = process.env.NEXT_PUBLIC_PAYHERE_MERCHANT_ID || '1235647';
@@ -82,7 +83,7 @@ export async function initiateFullPayment(
     const currency = 'LKR';
 
     // 5. Generate unique order ID and PayHere MD5 signature hash
-    const order_id = `Order-${session_id.slice(0, 8)}-${Date.now()}`;
+    const order_id = `Order-${session_id.slice(0, 8)}-${Date.now()}-Tip-${tipAmount}`;
     const formattedAmount = parseFloat(finalAmount.toString()).toFixed(2);
 
     // Step 1: Hash the secret and make it uppercase
@@ -143,7 +144,8 @@ export async function initiateFullPayment(
 export async function initiateSplitPayment(
   session_id: string,
   table_number: string,
-  splitCount: number
+  splitCount: number,
+  tipAmount = 0
 ): Promise<InitiateFullPaymentResponse> {
   try {
     if (splitCount <= 0) {
@@ -192,7 +194,7 @@ export async function initiateSplitPayment(
     // Add service/delivery fee and divide by split count
     const deliveryFee = 2.00;
     const USD_TO_LKR_RATE = 300;
-    const finalAmount = ((totalAmount + deliveryFee) / splitCount) * USD_TO_LKR_RATE;
+    const finalAmount = (((totalAmount + deliveryFee) / splitCount) + tipAmount) * USD_TO_LKR_RATE;
 
     // 4. Retrieve PayHere environment credentials
     const merchantId = process.env.NEXT_PUBLIC_PAYHERE_MERCHANT_ID || '1235647';
@@ -200,7 +202,7 @@ export async function initiateSplitPayment(
     const currency = 'LKR';
 
     // 5. Generate unique order ID and PayHere MD5 signature hash
-    const order_id = `Order-Split-${session_id.slice(0, 8)}-${Date.now()}`;
+    const order_id = `Order-Split-${session_id.slice(0, 8)}-${Date.now()}-Tip-${tipAmount}`;
     const formattedAmount = parseFloat(finalAmount.toString()).toFixed(2);
 
     // Step 1: Hash the secret and make it uppercase
@@ -260,7 +262,8 @@ export async function initiateSplitPayment(
 
 export async function initiateRemainingPayment(
   session_id: string,
-  table_number: string
+  table_number: string,
+  tipAmount = 0
 ): Promise<InitiateFullPaymentResponse> {
   try {
     // 1. Fetch ordered/added/served cart items
@@ -312,7 +315,7 @@ export async function initiateRemainingPayment(
 
     // Convert to LKR for PayHere sandbox limit check
     const USD_TO_LKR_RATE = 300;
-    const finalAmountLKR = remainingAmountUSD * USD_TO_LKR_RATE;
+    const finalAmountLKR = (remainingAmountUSD + tipAmount) * USD_TO_LKR_RATE;
 
     if (finalAmountLKR < 30.00) {
       return { success: false, error: 'Remaining balance is too small for online payment (minimum LKR 30.00).' };
@@ -324,7 +327,7 @@ export async function initiateRemainingPayment(
     const currency = 'LKR';
 
     // 5. Generate unique order ID and PayHere MD5 signature hash
-    const order_id = `Order-Rem-${session_id.slice(0, 8)}-${Date.now()}`;
+    const order_id = `Order-Rem-${session_id.slice(0, 8)}-${Date.now()}-Tip-${tipAmount}`;
     const formattedAmount = parseFloat(finalAmountLKR.toString()).toFixed(2);
 
     // Step 1: Hash the secret and make it uppercase
@@ -385,7 +388,8 @@ export async function initiateRemainingPayment(
 export async function initiateMyItemsPayment(
   session_id: string,
   guest_token: string,
-  table_number: string
+  table_number: string,
+  tipAmount = 0
 ): Promise<InitiateFullPaymentResponse & { amountUSD?: number }> {
   try {
     // 1. Verify guest token
@@ -445,7 +449,7 @@ export async function initiateMyItemsPayment(
 
     const splitGuestCount = guestCount && guestCount > 0 ? guestCount : 1;
     const myDeliveryFeeShare = 2.00 / splitGuestCount;
-    const finalAmountUSD = subtotal + myDeliveryFeeShare;
+    const finalAmountUSD = subtotal + myDeliveryFeeShare + tipAmount;
 
     // Convert to LKR for PayHere limit check
     const USD_TO_LKR_RATE = 300;
@@ -461,7 +465,7 @@ export async function initiateMyItemsPayment(
     const currency = 'LKR';
 
     // 5. Generate signature
-    const order_id = `Order-Mine-${session_id.slice(0, 8)}-${Date.now()}`;
+    const order_id = `Order-Mine-${session_id.slice(0, 8)}-${Date.now()}-Tip-${tipAmount}`;
     const formattedAmount = parseFloat(finalAmountLKR.toString()).toFixed(2);
 
     const hashedSecret = crypto.createHash('md5').update(merchantSecret).digest('hex').toUpperCase();
@@ -630,6 +634,30 @@ export async function recordPayHereReturn(
 
     if (amountPaid <= 0) amountPaid = 1; // Minimum safeguard
 
+    // Fetch assigned_waiter_id and table_number for this session
+    const { data: sessionInfo } = await supabaseAdmin
+      .from('sessions')
+      .select('table_id')
+      .eq('id', session_id)
+      .maybeSingle();
+
+    let waiterId = null;
+    let tableNumber = '';
+    if (sessionInfo?.table_id) {
+      const { data: tableInfo } = await supabaseAdmin
+        .from('tables')
+        .select('assigned_waiter_id, table_number')
+        .eq('id', sessionInfo.table_id)
+        .maybeSingle();
+      if (tableInfo) {
+        waiterId = tableInfo.assigned_waiter_id;
+        tableNumber = tableInfo.table_number;
+      }
+    }
+
+    const tipMatch = order_id.match(/-Tip-([\d.]+)/);
+    const tipAmount = tipMatch ? parseFloat(tipMatch[1]) : 0;
+
     // 5. Insert payment record with order_id as unique key in payment_method
     const { error: insertError } = await supabaseAdmin
       .from('payments')
@@ -637,11 +665,37 @@ export async function recordPayHereReturn(
         session_id,
         amount: parseFloat(amountPaid.toFixed(2)),
         payment_method: `payhere:${order_id}`,
+        tip_amount: tipAmount,
+        waiter_id: waiterId
       });
 
     if (insertError) {
       console.error('Error inserting payment from return URL:', insertError);
       return { success: false, error: 'Failed to record payment.' };
+    }
+
+    // Insert into waiter_earnings if waiter assigned and tip > 0
+    if (waiterId && tipAmount > 0) {
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      const { data: existingEarning } = await supabaseAdmin
+        .from('waiter_earnings')
+        .select('id')
+        .eq('waiter_id', waiterId)
+        .eq('table_number', tableNumber)
+        .eq('tip_amount', tipAmount)
+        .gte('created_at', fiveMinutesAgo)
+        .limit(1);
+
+      if (!existingEarning || existingEarning.length === 0) {
+        await supabaseAdmin
+          .from('waiter_earnings')
+          .insert({
+            waiter_id: waiterId,
+            table_number: tableNumber || 'Unknown',
+            bill_total: parseFloat(amountPaid.toFixed(2)),
+            tip_amount: tipAmount
+          });
+      }
     }
 
     // 6. Mark cart items as paid based on payment type
