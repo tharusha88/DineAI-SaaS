@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Script from 'next/script';
+import { supabase } from '@/utils/supabase/client';
 import { placeOrder, finalizePaymentAndOrder, recordPayment, finalizeMyItemsPayment } from '@/app/actions/cartActions';
 import { initiateFullPayment, initiateSplitPayment, initiateRemainingPayment, initiateMyItemsPayment } from '@/app/actions/paymentActions';
 import { processOrderToKDS } from '@/app/actions/kitchenActions';
@@ -33,17 +34,19 @@ export default function CheckoutButton({
   const params = useParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   // ── OPTIMISTIC UI: Remove React useTransition blocking ─────────────────
   // By hardcoding isPending to false and instantly invoking startTransition,
   // we bypass the 3-4s concurrent render pause and "Processing..." button traps.
   const isPending = false;
   const startTransition = (fn: () => void) => fn();
-  
+
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [showSplitSelector, setShowSplitSelector] = useState(false);
   const [splitCount, setSplitCount] = useState(2);
   const [orderSuccess, setOrderSuccess] = useState(false);
+  const [tipAmount, setTipAmount] = useState<number>(0);
+  const [selectedTipPercent, setSelectedTipPercent] = useState<string>('none');
 
   // 🔄 Common helper function to securely route items to the KDS
   const safeRouteToKDS = async (orderedItems: any[]) => {
@@ -83,6 +86,8 @@ export default function CheckoutButton({
 
   const handleCheckoutClick = () => {
     setError(null);
+    setTipAmount(0);
+    setSelectedTipPercent('none');
     const guestToken = localStorage.getItem('dineai_guest_token');
 
     if (!guestToken) {
@@ -130,6 +135,30 @@ export default function CheckoutButton({
                       await safeRouteToKDS(result.orderedItems);
                     }
                   }
+
+                  try {
+                    const { data: tableData } = await supabase
+                      .from('tables')
+                      .select('assigned_waiter_id')
+                      .eq('table_number', tableNumber)
+                      .single();
+
+                    const waiterId = tableData?.assigned_waiter_id;
+                    if (waiterId) {
+                      const formattedTableNum = tableNumber.startsWith('Table') ? tableNumber : `Table ${tableNumber}`;
+                      await supabase
+                        .from('waiter_earnings')
+                        .insert({
+                          waiter_id: waiterId,
+                          table_number: formattedTableNum,
+                          bill_total: total,
+                          tip_amount: tipAmount
+                        });
+                    }
+                  } catch (dbErr) {
+                    console.error('Error querying table assignment or writing earnings:', dbErr);
+                  }
+
                   router.push(`/t/${tableNumber}/success`);
                 } catch (err) {
                   console.error('Error finalizing order:', err);
@@ -206,6 +235,30 @@ export default function CheckoutButton({
                   if (result.success && result.orderedItems) {
                     await safeRouteToKDS(result.orderedItems);
                   }
+
+                  try {
+                    const { data: tableData } = await supabase
+                      .from('tables')
+                      .select('assigned_waiter_id')
+                      .eq('table_number', tableNumber)
+                      .single();
+
+                    const waiterId = tableData?.assigned_waiter_id;
+                    if (waiterId) {
+                      const formattedTableNum = tableNumber.startsWith('Table') ? tableNumber : `Table ${tableNumber}`;
+                      await supabase
+                        .from('waiter_earnings')
+                        .insert({
+                          waiter_id: waiterId,
+                          table_number: formattedTableNum,
+                          bill_total: total / splitCount,
+                          tip_amount: tipAmount / splitCount
+                        });
+                    }
+                  } catch (dbErr) {
+                    console.error('Error logging split waiter earnings:', dbErr);
+                  }
+
                   router.push(`/t/${tableNumber}/success`);
                 } catch (err) {
                   console.error('Error recording split payment:', err);
@@ -285,6 +338,30 @@ export default function CheckoutButton({
                   if (result.success && result.orderedItems) {
                     await safeRouteToKDS(result.orderedItems);
                   }
+
+                  try {
+                    const { data: tableData } = await supabase
+                      .from('tables')
+                      .select('assigned_waiter_id')
+                      .eq('table_number', tableNumber)
+                      .single();
+
+                    const waiterId = tableData?.assigned_waiter_id;
+                    if (waiterId) {
+                      const formattedTableNum = tableNumber.startsWith('Table') ? tableNumber : `Table ${tableNumber}`;
+                      await supabase
+                        .from('waiter_earnings')
+                        .insert({
+                          waiter_id: waiterId,
+                          table_number: formattedTableNum,
+                          bill_total: remainingUSD,
+                          tip_amount: remainingUSD * activeTipPercent
+                        });
+                    }
+                  } catch (dbErr) {
+                    console.error('Error logging remaining waiter earnings:', dbErr);
+                  }
+
                   router.push(`/t/${tableNumber}/success`);
                 } catch (err) {
                   console.error('Error recording remaining payment:', err);
@@ -361,6 +438,30 @@ export default function CheckoutButton({
                   if (result.success && result.orderedItems) {
                     await safeRouteToKDS(result.orderedItems);
                   }
+
+                  try {
+                    const { data: tableData } = await supabase
+                      .from('tables')
+                      .select('assigned_waiter_id')
+                      .eq('table_number', tableNumber)
+                      .single();
+
+                    const waiterId = tableData?.assigned_waiter_id;
+                    if (waiterId) {
+                      const formattedTableNum = tableNumber.startsWith('Table') ? tableNumber : `Table ${tableNumber}`;
+                      await supabase
+                        .from('waiter_earnings')
+                        .insert({
+                          waiter_id: waiterId,
+                          table_number: formattedTableNum,
+                          bill_total: amountUSD,
+                          tip_amount: amountUSD * activeTipPercent
+                        });
+                    }
+                  } catch (dbErr) {
+                    console.error('Error logging personal items waiter earnings:', dbErr);
+                  }
+
                   router.push(`/t/${tableNumber}/success`);
                 } catch (err) {
                   console.error('Error finalizing my items payment:', err);
@@ -412,7 +513,7 @@ export default function CheckoutButton({
       return;
     }
 
-    const tableNumber = params?.table_number;
+    const tableNumber = params?.table_number as string;
     if (!tableNumber) {
       setError('Table information is missing from the URL.');
       setIsModalOpen(false);
@@ -427,6 +528,30 @@ export default function CheckoutButton({
           if (result.orderedItems) {
             await safeRouteToKDS(result.orderedItems);
           }
+
+          try {
+            const { data: tableData } = await supabase
+              .from('tables')
+              .select('assigned_waiter_id')
+              .eq('table_number', tableNumber)
+              .single();
+
+            const waiterId = tableData?.assigned_waiter_id;
+            if (waiterId) {
+              const formattedTableNum = tableNumber.startsWith('Table') ? tableNumber : `Table ${tableNumber}`;
+              await supabase
+                .from('waiter_earnings')
+                .insert({
+                  waiter_id: waiterId,
+                  table_number: formattedTableNum,
+                  bill_total: total,
+                  tip_amount: tipAmount
+                });
+            }
+          } catch (dbErr) {
+            console.error('Error querying table assignment or writing manual earnings:', dbErr);
+          }
+
           setIsModalOpen(false);
           router.push(`/t/${tableNumber}/success`);
         } else {
@@ -477,7 +602,9 @@ export default function CheckoutButton({
     });
   };
 
-  const splitShareAmount = total / splitCount;
+  const activeTipPercent = selectedTipPercent === 'none' ? 0 : (selectedTipPercent === 'custom' ? (total > 0 ? tipAmount / total : 0) : parseFloat(selectedTipPercent) / 100);
+  const splitShareAmount = (total + tipAmount) / splitCount;
+  const myItemsTippedTotal = myItemsTotal * (1 + activeTipPercent);
 
   return (
     <div className="w-full space-y-3 font-sans">
@@ -498,7 +625,7 @@ export default function CheckoutButton({
 
       {/* Sleek floating glassmorphic bottom bar */}
       <div className="fixed bottom-0 w-full max-w-md mx-auto left-0 right-0 z-50 bg-[#1C1F26]/90 backdrop-blur-md border-t border-white/10 px-6 py-3 pb-safe flex items-center justify-between gap-4 animate-slide-up" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-        
+
         <div className="flex flex-col select-none shrink-0 pr-2">
           {totalPaid > 0 ? (
             <>
@@ -574,19 +701,91 @@ export default function CheckoutButton({
                         disabled={isPending}
                         className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white rounded-xl py-3.5 text-sm font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
                       >
-                        <span>Pay My Items</span>
-                        <span className="text-[#FF5A26] font-bold">(${myItemsTotal.toFixed(2)})</span>
+                        <span>Pay My Items (${myItemsTippedTotal.toFixed(2)})</span>
                       </button>
                     )}
                   </>
                 ) : (
                   <>
+                    {/* Waiter Tipping UI Row */}
+                    <div className="w-full mb-3.5 px-1 text-left font-sans select-none">
+                      <label className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider block mb-1.5">
+                        Add a Tip for Waiter
+                      </label>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTipPercent('none');
+                            setTipAmount(0);
+                          }}
+                          className={`py-2 rounded-xl text-[10px] font-bold uppercase transition-all select-none text-center cursor-pointer border ${selectedTipPercent === 'none'
+                              ? 'bg-neutral-800 text-white border-[#FF5A26] ring-1 ring-[#FF5A26]/35'
+                              : 'bg-white/5 text-neutral-400 border-white/5 hover:text-white hover:border-neutral-700'
+                            }`}
+                        >
+                          No Tip
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTipPercent('10');
+                            setTipAmount(total * 0.10);
+                          }}
+                          className={`py-2 rounded-xl text-[10px] font-bold uppercase transition-all select-none text-center cursor-pointer border ${selectedTipPercent === '10'
+                              ? 'bg-neutral-800 text-white border-[#FF5A26] ring-1 ring-[#FF5A26]/35'
+                              : 'bg-white/5 text-neutral-400 border-white/5 hover:text-white hover:border-neutral-700'
+                            }`}
+                        >
+                          10%
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTipPercent('15');
+                            setTipAmount(total * 0.15);
+                          }}
+                          className={`py-2 rounded-xl text-[10px] font-bold uppercase transition-all select-none text-center cursor-pointer border ${selectedTipPercent === '15'
+                              ? 'bg-neutral-800 text-white border-[#FF5A26] ring-1 ring-[#FF5A26]/35'
+                              : 'bg-white/5 text-neutral-400 border-white/5 hover:text-white hover:border-neutral-700'
+                            }`}
+                        >
+                          15%
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedTipPercent('custom');
+                            setTipAmount(0);
+                          }}
+                          className={`py-2 rounded-xl text-[10px] font-bold uppercase transition-all select-none text-center cursor-pointer border ${selectedTipPercent === 'custom'
+                              ? 'bg-neutral-800 text-white border-[#FF5A26] ring-1 ring-[#FF5A26]/35'
+                              : 'bg-white/5 text-neutral-400 border-white/5 hover:text-white hover:border-neutral-700'
+                            }`}
+                        >
+                          Custom
+                        </button>
+                      </div>
+                      {selectedTipPercent === 'custom' && (
+                        <input
+                          type="number"
+                          placeholder="Enter amount ($)"
+                          value={tipAmount > 0 ? tipAmount : ''}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            setTipAmount(isNaN(val) || val < 0 ? 0 : val);
+                          }}
+                          className="w-full bg-[#181a20] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-[#FF5A26] focus:ring-1 focus:ring-[#FF5A26]/30 transition-all mt-2"
+                        />
+                      )}
+                    </div>
+
                     <button
                       onClick={handlePayFullBill}
                       disabled={isPending}
                       className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-sm font-semibold tracking-wide rounded-xl py-3.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
                     >
-                      {isPending ? 'Processing...' : 'Pay Full Bill'}
+                      {isPending ? 'Processing...' : `Pay Full Bill ($${(total + tipAmount).toFixed(2)})`}
                     </button>
 
                     <button
@@ -603,8 +802,7 @@ export default function CheckoutButton({
                         disabled={isPending}
                         className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white rounded-xl py-3.5 text-sm font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50 flex items-center justify-center gap-1"
                       >
-                        <span>Pay My Items</span>
-                        <span className="text-[#FF5A26] font-bold">(${myItemsTotal.toFixed(2)})</span>
+                        <span>Pay My Items (${myItemsTippedTotal.toFixed(2)})</span>
                       </button>
                     )}
                   </>
