@@ -85,9 +85,7 @@ export default function Home() {
       {/* Hero Header */}
       <main className="flex-grow max-w-7xl mx-auto px-6 pt-10 pb-20 relative z-10 w-full flex flex-col items-center">
         <div className="text-center max-w-3xl space-y-5 mb-16">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[#FF7A50] text-[10px] font-bold uppercase tracking-wider select-none animate-pulse">
-            <Sparkles className="w-3.5 h-3.5" /> Core Portal Directory
-          </div>
+
           <h1 className="text-4xl md:text-6xl font-syne font-extrabold tracking-tight leading-tight uppercase">
             Smart QR Dining <br className="hidden md:block"/> 
             <span className="bg-gradient-to-r from-[#FF5500] to-[#FF8800] bg-clip-text text-transparent">

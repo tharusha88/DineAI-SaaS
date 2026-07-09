@@ -2,20 +2,46 @@
 
 import React, { useState, useEffect } from 'react';
 import QRCard from '@/components/admin/QRCard';
-import { Plus, Printer } from 'lucide-react';
+import { Plus, Printer, Loader2 } from 'lucide-react';
 import { getBaseUrl } from '@/app/actions/urlActions';
+import { supabase } from '@/utils/supabase/client';
 
 export default function QRCenterPage() {
-  const [tablesList, setTablesList] = useState<string[]>(['01', '02', '03', '04', '05', '06']);
+  const [tablesList, setTablesList] = useState<string[]>([]);
   const [newTableNum, setNewTableNum] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [baseUrl, setBaseUrl] = useState<string>('http://localhost:3000');
+  const [loading, setLoading] = useState(true);
+
+  // Fetch tables from Supabase database
+  const fetchTables = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('tables')
+        .select('table_number')
+        .order('table_number', { ascending: true });
+
+      if (error) throw error;
+      if (data) {
+        // Map and sort table numbers
+        const mapped = data.map((t) => t.table_number);
+        mapped.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        setTablesList(mapped);
+      }
+    } catch (err: any) {
+      console.error('Error fetching tables for QR page:', err);
+      setErrorMsg('Failed to load tables from database.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     getBaseUrl().then(setBaseUrl).catch(console.error);
+    fetchTables();
   }, []);
 
-  const handleAddTable = (e: React.FormEvent) => {
+  const handleAddTable = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -32,8 +58,25 @@ export default function QRCenterPage() {
       return;
     }
 
-    setTablesList((prev) => [...prev, finalLabel].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
-    setNewTableNum('');
+    try {
+      setLoading(true);
+      // Insert new table record into Supabase database
+      const { error } = await supabase
+        .from('tables')
+        .insert({ table_number: finalLabel });
+
+      if (error) throw error;
+
+      setTablesList((prev) => 
+        [...prev, finalLabel].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      );
+      setNewTableNum('');
+    } catch (err: any) {
+      console.error('Error adding table in QR center:', err);
+      setErrorMsg(err.message || 'Failed to save new table to database.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handlePrintAll = () => {
@@ -123,11 +166,18 @@ export default function QRCenterPage() {
       </div>
 
       {/* QR Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 qr-grid">
-        {tablesList.map((tblNum) => (
-          <QRCard key={tblNum} tableNumber={tblNum} baseUrl={baseUrl} />
-        ))}
-      </div>
+      {loading && tablesList.length === 0 ? (
+        <div className="h-60 flex flex-col items-center justify-center gap-2 text-gray-400 dark:text-neutral-500">
+          <Loader2 className="w-8 h-8 animate-spin text-[#FF5A26]" />
+          <span className="text-xs font-bold uppercase tracking-wider font-syne select-none">Loading QR Cards...</span>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 qr-grid">
+          {tablesList.map((tblNum) => (
+            <QRCard key={tblNum} tableNumber={tblNum} baseUrl={baseUrl} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
