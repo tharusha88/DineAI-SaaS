@@ -74,8 +74,7 @@ export async function initiateFullPayment(
 
     // Add service/delivery fee (matching layout calculations)
     const deliveryFee = 2.00;
-    const USD_TO_LKR_RATE = 300;
-    const finalAmount = (totalAmount + deliveryFee + tipAmount) * USD_TO_LKR_RATE;
+    const finalAmount = totalAmount + deliveryFee + tipAmount;
 
     // 4. Retrieve PayHere environment credentials
     const merchantId = process.env.NEXT_PUBLIC_PAYHERE_MERCHANT_ID || '1235647';
@@ -193,8 +192,7 @@ export async function initiateSplitPayment(
 
     // Add service/delivery fee and divide by split count
     const deliveryFee = 2.00;
-    const USD_TO_LKR_RATE = 300;
-    const finalAmount = (((totalAmount + deliveryFee) / splitCount) + tipAmount) * USD_TO_LKR_RATE;
+    const finalAmount = ((totalAmount + deliveryFee) / splitCount) + tipAmount;
 
     // 4. Retrieve PayHere environment credentials
     const merchantId = process.env.NEXT_PUBLIC_PAYHERE_MERCHANT_ID || '1235647';
@@ -313,9 +311,8 @@ export async function initiateRemainingPayment(
       return { success: false, error: 'The bill has already been fully paid.' };
     }
 
-    // Convert to LKR for PayHere sandbox limit check
-    const USD_TO_LKR_RATE = 300;
-    const finalAmountLKR = (remainingAmountUSD + tipAmount) * USD_TO_LKR_RATE;
+    // Check remaining balance for PayHere sandbox limit check
+    const finalAmountLKR = remainingAmountUSD + tipAmount;
 
     if (finalAmountLKR < 30.00) {
       return { success: false, error: 'Remaining balance is too small for online payment (minimum LKR 30.00).' };
@@ -451,9 +448,8 @@ export async function initiateMyItemsPayment(
     const myDeliveryFeeShare = 2.00 / splitGuestCount;
     const finalAmountUSD = subtotal + myDeliveryFeeShare + tipAmount;
 
-    // Convert to LKR for PayHere limit check
-    const USD_TO_LKR_RATE = 300;
-    const finalAmountLKR = finalAmountUSD * USD_TO_LKR_RATE;
+    // Check payment amount for PayHere limit check
+    const finalAmountLKR = finalAmountUSD;
 
     if (finalAmountLKR < 30.00) {
       return { success: false, error: 'Payment amount is too small (minimum LKR 30.00).' };

@@ -1,6 +1,10 @@
 'use server';
 
+import { headers } from 'next/headers';
+
 export async function getBaseUrl() {
-  const ngrokUrl = process.env.NGROK_URL;
-  return ngrokUrl || 'http://localhost:3000';
+  const headersList = await headers();
+  const host = headersList.get('host') || 'localhost:3000';
+  const protocol = host.includes('localhost') || host.includes('127.0.0.1') ? 'http' : 'https';
+  return `${protocol}://${host}`;
 }
