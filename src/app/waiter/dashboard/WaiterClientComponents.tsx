@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '@/utils/supabase/client';
 import { resolveWaiterCallAction } from '@/app/actions/waiterActions';
-import { Bell, Clock, Check, Utensils, ClipboardCheck, Volume2, VolumeX, ShieldAlert, Search, MessageSquare, HelpCircle, LayoutDashboard, Grid, ClipboardList, Settings, User } from 'lucide-react';
+import { Bell, Clock, Check, Utensils, ClipboardCheck, Volume2, VolumeX, ShieldAlert, Search, MessageSquare, HelpCircle, LayoutDashboard, Grid, ClipboardList, Settings, User, BookOpen, DollarSign, LogOut } from 'lucide-react';
 
 // Interfaces for our component state
 export interface WaiterCall {
@@ -77,7 +79,35 @@ export function ElapsedTime({ createdAt }: { createdAt: string }) {
     );
 }
 
+const navSections = [
+    {
+        category: 'CORE NAV',
+        items: [
+            { label: 'Dashboard', href: '/waiter/dashboard', icon: LayoutDashboard },
+            { label: 'Tables', href: '/waiter/dashboard/tables', icon: Grid },
+            { label: 'Orders', href: '/waiter/dashboard/orders', icon: ClipboardList },
+            { label: 'Digital Menu', href: '/waiter/dashboard/menu', icon: BookOpen },
+        ],
+    },
+    {
+        category: 'MY STATION',
+        items: [
+            { label: 'My Shift', href: '/waiter/dashboard/shift', icon: Clock },
+            { label: 'Tips & Earnings', href: '/waiter/dashboard/earnings', icon: DollarSign },
+            { label: 'Notifications', href: '/waiter/dashboard/notifications', icon: Bell },
+        ],
+    },
+    {
+        category: 'SYSTEM',
+        items: [
+            { label: 'Settings', href: '/waiter/dashboard/settings', icon: Settings },
+            { label: 'Help', href: '/waiter/dashboard/help', icon: HelpCircle },
+        ],
+    },
+];
+
 export default function WaiterClientDashboard({ initialCalls, initialBatches }: WaiterDashboardProps) {
+    const pathname = usePathname();
     const [activeCalls, setActiveCalls] = useState<WaiterCall[]>(initialCalls);
     const [readyBatches, setReadyBatches] = useState<ReadyBatch[]>(initialBatches);
     const [soundEnabled, setSoundEnabled] = useState(true);
@@ -299,6 +329,9 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
             return;
         }
 
+        const callItem = activeCalls.find((c) => c.id === callId);
+        const tableNumber = callItem?.table_number;
+
         setActiveCalls((prev) => {
             const updated = prev.filter((c) => c.id !== callId);
             prevCallsCountRef.current = updated.length;
@@ -306,7 +339,7 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
         });
 
         try {
-            const { error } = await supabase
+            const { error: callError } = await supabase
                 .from('waiter_calls')
                 .update({
                     status: 'attended',
@@ -314,7 +347,20 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
                 })
                 .eq('id', callId);
 
-            if (error) throw error;
+            if (callError) throw callError;
+
+            if (tableNumber) {
+                const { error: tableError } = await supabase
+                    .from('tables')
+                    .update({
+                        assigned_waiter_id: currentWaiter.id
+                    })
+                    .eq('table_number', tableNumber);
+
+                if (tableError) {
+                    console.warn(`Graceful Warning: Failed to update table assignment for table ${tableNumber}:`, tableError);
+                }
+            }
         } catch (err: any) {
             console.error('Error resolving waiter call:', err);
             setErrorMsg(err.message);
@@ -343,6 +389,17 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
         }
     };
 
+    const handleLogout = async () => {
+        try {
+            const { error } = await supabase.auth.signOut();
+            if (error) throw error;
+            window.location.href = '/';
+        } catch (err: any) {
+            console.error('Error logging out:', err);
+            setErrorMsg(err.message);
+        }
+    };
+
     const getTableNumber = (batch: ReadyBatch) => {
         const rawTable = batch.cart_items?.[0]?.sessions?.tables?.table_number;
         if (!rawTable) return 'Table ?';
@@ -367,40 +424,40 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
                 </div>
 
                 {/* Nav Stack */}
-                <nav className="flex-1 space-y-1">
-                    <a href="#" className="border-l-2 border-[#dfa547] pl-2 text-[#dfa547] font-semibold flex items-center gap-3 py-2 text-sm transition-colors">
-                        <LayoutDashboard className="w-4 h-4" />
-                        <span>Dashboard</span>
-                    </a>
-                    <a href="#" className="text-slate-400 hover:text-slate-100 flex items-center gap-3 py-2 pl-2.5 text-sm transition-colors">
-                        <Grid className="w-4 h-4" />
-                        <span>Tables</span>
-                    </a>
-                    <a href="#" className="text-slate-400 hover:text-slate-100 flex items-center gap-3 py-2 pl-2.5 text-sm transition-colors">
-                        <ClipboardList className="w-4 h-4" />
-                        <span>Orders</span>
-                    </a>
-                    <a href="#" className="text-slate-400 hover:text-slate-100 flex items-center gap-3 py-2 pl-2.5 text-sm transition-colors">
-                        <Bell className="w-4 h-4" />
-                        <span>Notifications</span>
-                    </a>
-                    <a href="#" className="text-slate-400 hover:text-slate-100 flex items-center gap-3 py-2 pl-2.5 text-sm transition-colors">
-                        <Settings className="w-4 h-4" />
-                        <span>Settings</span>
-                    </a>
-                    <a href="#" className="text-slate-400 hover:text-slate-100 flex items-center gap-3 py-2 pl-2.5 text-sm transition-colors">
-                        <HelpCircle className="w-4 h-4" />
-                        <span>Help</span>
-                    </a>
+                <nav className="flex-1 space-y-4">
+                    {navSections.map((section, idx) => (
+                        <div key={section.category} className="space-y-1">
+                            <p className={`text-[9px] font-black text-slate-500 uppercase tracking-[0.12em] px-2.5 pb-1.5 select-none ${idx > 0 ? 'pt-4' : 'pt-0'}`}>
+                                {section.category}
+                            </p>
+                            {section.items.map((item) => {
+                                const IconComponent = item.icon;
+                                const isActive = pathname === item.href;
+                                return (
+                                    <Link
+                                        key={item.label}
+                                        href={item.href}
+                                        className={`flex items-center gap-3 py-2 text-sm transition-colors ${isActive
+                                                ? 'border-l-2 border-[#dfa547] pl-2 text-[#dfa547] font-semibold'
+                                                : 'text-slate-400 hover:text-slate-100 pl-2.5'
+                                            }`}
+                                    >
+                                        <IconComponent className="w-4 h-4" />
+                                        <span>{item.label}</span>
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    ))}
                 </nav>
 
-                {/* Sound Alert Toggle at sidebar bottom */}
-                <div className="border-t border-slate-700/30 pt-4">
+                {/* Sound Alert Toggle & Logout at sidebar bottom */}
+                <div className="border-t border-slate-700/30 pt-4 space-y-2">
                     <button
                         onClick={() => setSoundEnabled(!soundEnabled)}
                         className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-xs font-bold tracking-wider uppercase transition-all duration-300 shadow-md cursor-pointer select-none ${soundEnabled
-                                ? 'bg-zinc-800/60 border-zinc-700/50 text-[#dfa547] hover:bg-zinc-800 hover:border-zinc-600'
-                                : 'bg-zinc-900/40 border-zinc-800/60 text-slate-500 hover:bg-zinc-900 hover:text-slate-400'
+                            ? 'bg-zinc-800/60 border-zinc-700/50 text-[#dfa547] hover:bg-zinc-800 hover:border-zinc-600'
+                            : 'bg-zinc-900/40 border-zinc-800/60 text-slate-500 hover:bg-zinc-900 hover:text-slate-400'
                             }`}
                     >
                         <div className="flex items-center gap-2">
@@ -412,6 +469,14 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
                             <span>Chime</span>
                         </div>
                         <span className="text-[10px] opacity-75">{soundEnabled ? 'ON' : 'MUTED'}</span>
+                    </button>
+
+                    <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-zinc-800/60 bg-zinc-900/40 text-slate-400 hover:bg-zinc-800 hover:border-zinc-600 hover:text-slate-100 text-xs font-bold tracking-wider uppercase transition-all duration-300 shadow-md cursor-pointer select-none"
+                    >
+                        <LogOut className="w-4 h-4" />
+                        <span>Logout</span>
                     </button>
                 </div>
             </aside>
