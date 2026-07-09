@@ -44,7 +44,6 @@ export default function SalesAnalytics({
   occupiedTablesCount = 0,
   totalTablesCount = 0,
 }: SalesAnalyticsProps) {
-  const USD_TO_LKR = 300;
   const [timeFilter, setTimeFilter] = useState<FilterType>('weekly');
   const [isMounted, setIsMounted] = useState(false);
 
@@ -82,7 +81,7 @@ export default function SalesAnalytics({
       label = "6-Month";
     }
 
-    const totalRevLkr = filteredPayments.reduce((sum, p) => sum + Number(p.amount), 0) * USD_TO_LKR;
+    const totalRevLkr = filteredPayments.reduce((sum, p) => sum + Number(p.amount), 0);
     const avgOrderValLkr = filteredPayments.length > 0 ? totalRevLkr / filteredPayments.length : 0;
 
     return {
@@ -109,7 +108,7 @@ export default function SalesAnalytics({
             const hr = new Date(p.created_at).getHours();
             return hr >= slotHour && hr < slotHour + 2;
           })
-          .reduce((sum, p) => sum + Number(p.amount), 0) * USD_TO_LKR;
+          .reduce((sum, p) => sum + Number(p.amount), 0);
         result.push({ label: slot, subLabel: `${slotHour + 2}:00`, revenue: slotRev });
       });
     } else if (timeFilter === 'weekly') {
@@ -119,7 +118,7 @@ export default function SalesAnalytics({
         const dateStr = d.toISOString().split('T')[0];
         const dayRev = payments
           .filter((p) => p.created_at.startsWith(dateStr))
-          .reduce((sum, p) => sum + Number(p.amount), 0) * USD_TO_LKR;
+          .reduce((sum, p) => sum + Number(p.amount), 0);
         result.push({
           label: d.toLocaleDateString('en-US', { weekday: 'short' }),
           subLabel: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -135,7 +134,7 @@ export default function SalesAnalytics({
             const date = new Date(p.created_at);
             return date.getMonth() === d.getMonth() && date.getFullYear() === d.getFullYear();
           })
-          .reduce((sum, p) => sum + Number(p.amount), 0) * USD_TO_LKR;
+          .reduce((sum, p) => sum + Number(p.amount), 0);
         result.push({
           label: d.toLocaleDateString('en-US', { month: 'short' }),
           subLabel: d.getFullYear().toString(),
@@ -163,7 +162,7 @@ export default function SalesAnalytics({
       .map(([itemId, qty]) => {
         const menu = menuItems.find((m) => m.id === itemId);
         if (!menu) return null;
-        const itemRevenue = qty * menu.price * USD_TO_LKR;
+        const itemRevenue = qty * menu.price;
         return {
           id: itemId,
           name: menu.name,
@@ -194,7 +193,7 @@ export default function SalesAnalytics({
       return {
         id: `TXN-${p.session_id.slice(0, 4).toUpperCase()}-${idx}`,
         time: `${dateStr} · ${timeStr}`,
-        amount: Number(p.amount) * USD_TO_LKR,
+        amount: Number(p.amount),
         status: 'Completed',
       };
     });

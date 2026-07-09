@@ -75,9 +75,7 @@ export default function CompletedOrdersTable() {
             .map(([name, qty]) => `${qty}x ${name}`)
             .join(', ') || 'No items';
 
-          // Convert USD amount to LKR rate (which matches client-side rate of 300)
-          const usdToLkrRate = 300;
-          const totalAmountLKR = Number(payment.amount) * usdToLkrRate;
+          const totalAmountLKR = Number(payment.amount);
 
           return {
             id: `#${payment.id.slice(0, 6).toUpperCase()}`,

@@ -58,7 +58,6 @@ export default function LiveTableGrid() {
       if (menuItemsError) throw menuItemsError;
 
       if (tablesData && cartItemsData && menuItemsData) {
-        const USD_TO_LKR = 300;
         
         // Sort tables logically by table number digits
         const sortedData = [...tablesData].sort((a, b) => {
@@ -95,13 +94,13 @@ export default function LiveTableGrid() {
             // Find all cart items for this active session
             const activeCartItems = cartItemsData.filter((c: any) => c.session_id === activeSession.id);
 
-            const billTotalUSD = activeCartItems.reduce((sum: number, item: any) => {
+            const billTotal = activeCartItems.reduce((sum: number, item: any) => {
               const menu = menuItemsData.find((m: any) => m.id === item.item_id);
               const price = Number(menu?.price) || 0;
               const qty = Number(item.quantity) || 0;
               return sum + (price * qty);
             }, 0);
-            billAmount = billTotalUSD * USD_TO_LKR;
+            billAmount = billTotal;
           }
 
           // Format currency helper

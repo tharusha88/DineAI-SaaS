@@ -136,7 +136,6 @@ export default function LiveTablesPage() {
       if (menuItemsError) throw menuItemsError;
 
       if (tablesData && cartItemsData && menuItemsData) {
-        const USD_TO_LKR = 300;
 
         // Map and sort tables
         const sortedData = [...tablesData].sort((a, b) => {
@@ -179,8 +178,7 @@ export default function LiveTablesPage() {
 
             ordersMapped = activeCartItems.map((cartItem: any) => {
               const menu = menuItemsData.find((m: any) => m.id === cartItem.item_id);
-              const priceUSD = Number(menu?.price) || 0;
-              const priceLKR = priceUSD * USD_TO_LKR;
+              const priceLKR = Number(menu?.price) || 0;
               const qty = Number(cartItem.quantity) || 0;
               const subtotal = priceLKR * qty;
 
