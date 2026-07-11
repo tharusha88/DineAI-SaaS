@@ -1,36 +1,66 @@
 import { createServerClient } from '@/utils/supabase/server';
-import { StartCookingButton, CompleteBatchButton, ElapsedTime, KDSRefresher, KDSNotificationCenter, ChefWorkloadDisplay } from './KDSClientComponents';
+import { StartCookingButton, CompleteBatchButton, ElapsedTime, KDSRefresher, KDSNotificationCenter } from './KDSClientComponents';
 
 export const dynamic = 'force-dynamic';
 
 export default async function KDSPage() {
     const supabase = await createServerClient();
 
-    // Fetch all pending and cooking batches
+    // 1. Get logged in Chef and their routing configuration
+    const { data: { user } } = await supabase.auth.getUser();
+    let assignedCategories: string[] = [];
+    let assignedItems: string[] = [];
+    let chefName = 'Unassigned';
+    
+    if (user) {
+        const { data: staffData } = await supabase
+            .from('kitchen_staff')
+            .select('name, assigned_categories, assigned_items')
+            .eq('auth_id', user.id)
+            .single();
+            
+        if (staffData) {
+            chefName = staffData.name;
+            assignedCategories = staffData.assigned_categories || [];
+            assignedItems = staffData.assigned_items || [];
+        }
+    }
+
+    // 2. Fetch all pending and cooking batches
     const { data: rawBatches, error } = await supabase
         .from('cooking_batches')
         .select(`
-      id,
-      item_id,
-      total_quantity,
-      chef_id,
-      status,
-      created_at,
-      kitchen_staff (
-        name
-      ),
-      menu_items (
-        name
-      )
-    `)
+            id,
+            item_id,
+            total_quantity,
+            chef_id,
+            status,
+            created_at,
+            kitchen_staff ( name ),
+            menu_items ( name, category )
+        `)
         .in('status', ['pending', 'cooking'])
         .order('created_at', { ascending: true });
 
-    const batches = (rawBatches || []) as any[];
+    // 3. Filter batches for this specific Chef
+    const filteredBatches = (rawBatches || []).filter((batch: any) => {
+        // If Chef has NO routing rules, they see EVERYTHING
+        if (assignedCategories.length === 0 && assignedItems.length === 0) return true;
 
-    // Split into columns
-    const pendingBatches = batches.filter((b) => b.status === 'pending');
-    const cookingBatches = batches.filter((b) => b.status === 'cooking');
+        const itemId = batch.item_id;
+        const category = Array.isArray(batch.menu_items) 
+            ? batch.menu_items[0]?.category 
+            : batch.menu_items?.category;
+
+        if (assignedItems.includes(itemId)) return true;
+        if (category && assignedCategories.includes(category)) return true;
+
+        return false;
+    });
+
+    // 4. Split into columns
+    const pendingBatches = filteredBatches.filter((b) => b.status === 'pending');
+    const cookingBatches = filteredBatches.filter((b) => b.status === 'cooking');
 
     const getChefName = (staff: any) => {
         if (!staff) return 'Unassigned';
@@ -56,7 +86,7 @@ export default async function KDSPage() {
 
             {/* Scrollable Content Wrapper */}
             <div className="relative z-10 flex flex-col w-full h-full p-6 lg:p-8 overflow-y-auto">
-                <KDSRefresher />
+                <KDSRefresher assignedCategories={assignedCategories} assignedItems={assignedItems} />
                 <KDSNotificationCenter />
 
                 {/* Header Section */}
@@ -88,12 +118,10 @@ export default async function KDSPage() {
                         </div>
                         <div className="bg-white/5 backdrop-blur-md border border-white/10 px-5 py-3 rounded-xl flex flex-col shadow-lg">
                             <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold">Total Load</span>
-                            <span className="text-lg font-black font-mono text-zinc-200 mt-1 drop-shadow-[0_0_8px_rgba(255,255,255,0.15)]">{batches.length} Batches</span>
+                            <span className="text-lg font-black font-mono text-zinc-200 mt-1 drop-shadow-[0_0_8px_rgba(255,255,255,0.15)]">{filteredBatches.length} Batches</span>
                         </div>
                     </div>
                 </header>
-
-                <ChefWorkloadDisplay batches={batches} />
 
                 {/* Main Kanban Board */}
                 {error ? (

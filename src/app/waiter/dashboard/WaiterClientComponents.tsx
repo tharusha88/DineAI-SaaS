@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '@/utils/supabase/client';
 import { resolveWaiterCallAction } from '@/app/actions/waiterActions';
+import { getCurrentUser, getUserRole } from '@/utils/authHelpers';
 import { Bell, Clock, Check, Utensils, ClipboardCheck, Volume2, VolumeX, ShieldAlert, Search, MessageSquare, HelpCircle, LayoutDashboard, Grid, ClipboardList, Settings, User, BookOpen, DollarSign, LogOut } from 'lucide-react';
 
 // Interfaces for our component state
@@ -108,10 +109,26 @@ const navSections = [
 
 export default function WaiterClientDashboard({ initialCalls, initialBatches }: WaiterDashboardProps) {
     const pathname = usePathname();
+    const router = useRouter();
     const [activeCalls, setActiveCalls] = useState<WaiterCall[]>(initialCalls);
     const [readyBatches, setReadyBatches] = useState<ReadyBatch[]>(initialBatches);
     const [soundEnabled, setSoundEnabled] = useState(true);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [authChecked, setAuthChecked] = useState(false);
+
+    // Auth guard — redirect to waiter login if not authenticated
+    useEffect(() => {
+        const checkAuth = async () => {
+            const user = await getCurrentUser();
+            const role = getUserRole(user);
+            if (!user || role !== 'waiter') {
+                router.replace('/waiter/login');
+            } else {
+                setAuthChecked(true);
+            }
+        };
+        checkAuth();
+    }, [router]);
 
     // Ref to store latest soundEnabled state to bypass stale closure issues in subscriptions and intervals
     const soundEnabledRef = useRef(soundEnabled);
@@ -258,7 +275,7 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
     // Realtime Subscriptions
     useEffect(() => {
         const callsChannel = supabase
-            .channel('waiter_dashboard_calls')
+            .channel(`waiter_dashboard_calls_${Math.random().toString(36).substring(7)}`)
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'waiter_calls' },
@@ -306,7 +323,7 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
             .subscribe();
 
         const batchesChannel = supabase
-            .channel('waiter_dashboard_batches')
+            .channel(`waiter_dashboard_batches_${Math.random().toString(36).substring(7)}`)
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'cooking_batches' },
@@ -376,12 +393,21 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
         });
 
         try {
-            const { error } = await supabase
+            // 1. Update cooking batch status to 'delivered'
+            const { error: batchError } = await supabase
                 .from('cooking_batches')
                 .update({ status: 'delivered' })
                 .eq('id', batchId);
 
-            if (error) throw error;
+            if (batchError) throw batchError;
+
+            // 2. Update cart_items status to 'served'
+            const { error: itemsError } = await supabase
+                .from('cart_items')
+                .update({ status: 'served' })
+                .eq('batch_id', batchId);
+
+            if (itemsError) throw itemsError;
         } catch (err: any) {
             console.error('Error marking batch as served:', err);
             setErrorMsg(err.message);
@@ -405,6 +431,14 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
         if (!rawTable) return 'Table ?';
         return rawTable.startsWith('Table') ? rawTable : `Table ${rawTable}`;
     };
+
+    if (!authChecked) {
+        return (
+            <div className="min-h-screen bg-[#0a0c0f] flex items-center justify-center">
+                <div className="w-5 h-5 rounded-full border-2 border-white/20 border-t-[#dfa547] animate-spin" />
+            </div>
+        );
+    }
 
     return (
         <div className="flex min-h-screen bg-[url('/bg-waiter.png')] bg-cover bg-center bg-no-repeat relative text-slate-100 font-sans selection:bg-[#dfa547] selection:text-black z-[99999] w-full overflow-hidden">

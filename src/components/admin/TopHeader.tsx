@@ -22,9 +22,9 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 h-14 w-full flex items-center justify-between px-5 transition-colors duration-200
-      bg-white/95 border-b border-gray-100 backdrop-blur-sm
-      dark:bg-[#080808]/95 dark:border-neutral-900
+    <header className="sticky top-0 z-30 h-14 w-full flex items-center justify-between px-5 md:px-6 transition-all duration-300
+      bg-white/80 backdrop-blur-xl border-b border-gray-100 shadow-[0_4px_24px_-12px_rgba(0,0,0,0.05)]
+      dark:bg-[#050505]/80 dark:backdrop-blur-xl dark:border-white/5 dark:shadow-none
     ">
       {/* Left side: Hamburger Toggle & breadcrumb */}
       <div className="flex items-center gap-3">
@@ -36,8 +36,8 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
           <Menu className="w-4.5 h-4.5" />
         </button>
         
-        <span className="hidden md:inline-block text-[11px] font-semibold text-gray-400 dark:text-neutral-600 font-sans select-none tracking-wide">
-          DineAI SaaS · Restaurant Platform
+        <span className="hidden md:inline-block text-[11px] font-bold text-gray-400 dark:text-neutral-500 font-sans select-none tracking-widest uppercase">
+          DineAI SaaS <span className="text-gray-300 dark:text-neutral-700 px-2">•</span> Restaurant Platform
         </span>
       </div>
 
@@ -47,7 +47,7 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
         {/* Theme Toggle Button */}
         <button
           onClick={toggleTheme}
-          className="w-9 h-9 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:text-neutral-600 dark:hover:text-white dark:hover:bg-neutral-800/60 transition-colors cursor-pointer"
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:text-neutral-600 dark:hover:text-white dark:hover:bg-neutral-800/60 transition-colors cursor-pointer"
           title="Toggle Color Theme"
         >
           {mounted ? (
@@ -65,8 +65,8 @@ export default function TopHeader({ onMenuClick }: TopHeaderProps) {
         <span className="h-4 w-px bg-gray-200 dark:bg-neutral-800 mx-1" />
 
         {/* Admin Monogram Badge */}
-        <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 flex items-center justify-center select-none cursor-pointer hover:border-gray-300 dark:hover:border-neutral-600 transition-colors">
-          <span className="text-[10px] font-black text-gray-700 dark:text-neutral-300 tracking-tighter">AD</span>
+        <div className="w-8 h-8 rounded-[10px] bg-gradient-to-br from-gray-900 to-gray-800 dark:from-white dark:to-gray-200 flex items-center justify-center select-none cursor-pointer hover:scale-105 transition-transform duration-300 shadow-sm ml-1">
+          <span className="text-[10px] font-black text-white dark:text-gray-950 tracking-tighter">AD</span>
         </div>
       </div>
     </header>

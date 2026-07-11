@@ -255,7 +255,7 @@ export default function BrandSettingsPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-3 pb-6 font-sans">
 
       {/* Slide-in animation keyframe */}
       <style dangerouslySetInnerHTML={{
@@ -270,7 +270,7 @@ export default function BrandSettingsPage() {
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
       {/* ── Page Header ────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-900 pb-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-900 pb-2">
         <div className="space-y-0.5">
           <h2 className="text-xl font-sans font-black text-gray-900 dark:text-white tracking-tight">
             Brand &amp; Theme Settings
@@ -283,14 +283,14 @@ export default function BrandSettingsPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowResetConfirm(true)}
-            className="h-9 px-4 rounded-xl border border-gray-200/80 dark:border-neutral-800 hover:bg-gray-50 dark:hover:bg-neutral-900 text-[11px] font-bold text-gray-500 hover:text-gray-800 dark:hover:text-white transition-all cursor-pointer select-none"
+            className="h-8 px-3 rounded-xl border border-gray-200/80 dark:border-neutral-800 hover:bg-gray-50 dark:hover:bg-neutral-900 text-[10px] font-bold text-gray-500 hover:text-gray-800 dark:hover:text-white transition-all cursor-pointer select-none"
           >
             Reset Defaults
           </button>
 
           <button
             onClick={handleSave}
-            className="h-9 px-4 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[11px] font-bold transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
+            className="h-8 px-3 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[10px] font-bold transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Save Changes</span>
@@ -299,16 +299,16 @@ export default function BrandSettingsPage() {
       </div>
 
       {/* ── 2-Column Grid ──────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
 
         {/* Controls Column */}
-        <div className="space-y-5">
-          <div className="bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-6 space-y-6">
-            <div className="flex items-center gap-2.5 pb-4 border-b border-gray-100 dark:border-neutral-800/60">
+        <div className="space-y-4">
+          <div className="bg-white dark:bg-neutral-900/20 border border-slate-100 dark:border-neutral-800/60 rounded-2xl p-5 space-y-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+            <div className="flex items-center gap-2 pb-3 border-b border-gray-100 dark:border-neutral-800/60">
               <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
                 <Sparkles className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
               </div>
-              <h3 className="font-sans font-black text-[12px] text-gray-800 dark:text-neutral-200 uppercase tracking-[0.08em]">
+              <h3 className="text-slate-500 font-medium tracking-wide text-xs">
                 Brand Identity
               </h3>
             </div>
@@ -328,7 +328,7 @@ export default function BrandSettingsPage() {
             </div>
 
             {/* Brand Color Picker UI */}
-            <div className="space-y-3">
+            <div className="space-y-2">
               <label className="text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em] block">
                 Brand Color Theme
               </label>
@@ -391,10 +391,10 @@ export default function BrandSettingsPage() {
 
               <div
                 onClick={triggerLogoSelect}
-                className={`border-2 border-dashed rounded-2xl p-5 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all duration-200 min-h-[120px] relative overflow-hidden group
+                className={`border-2 border-dashed rounded-2xl p-5 flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors duration-200 min-h-[120px] relative overflow-hidden group
                   ${logo
-                    ? 'border-emerald-400/30 bg-emerald-50/5 dark:bg-emerald-950/5'
-                    : 'border-gray-200/80 hover:border-gray-400/60 dark:border-neutral-800 dark:hover:border-neutral-600 hover:bg-gray-50/50 dark:hover:bg-neutral-900/30'
+                    ? 'border-emerald-400/30 bg-emerald-50/5 dark:bg-emerald-950/5 hover:bg-slate-50 dark:hover:bg-neutral-900/30'
+                    : 'border-gray-200/80 hover:border-gray-400/60 dark:border-neutral-800 dark:hover:border-neutral-600 hover:bg-slate-50 dark:hover:bg-neutral-900/30'
                   }`}
               >
                 <input
@@ -443,12 +443,12 @@ export default function BrandSettingsPage() {
           </div>
 
           {/* Kitchen Notification Rules Card */}
-          <div className="bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-6 space-y-5">
-            <div className="flex items-center gap-2.5 pb-4 border-b border-gray-100 dark:border-neutral-800/60">
+          <div className="bg-white dark:bg-neutral-900/20 border border-slate-100 dark:border-neutral-800/60 rounded-2xl p-5 space-y-4 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+            <div className="flex items-center gap-2 pb-3 border-b border-gray-100 dark:border-neutral-800/60">
               <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
                 <Sliders className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-555" />
               </div>
-              <h3 className="font-sans font-black text-[12px] text-gray-800 dark:text-neutral-200 uppercase tracking-[0.08em]">
+              <h3 className="text-slate-500 font-medium tracking-wide text-xs">
                 Kitchen Notification Rules
               </h3>
             </div>
@@ -482,13 +482,13 @@ export default function BrandSettingsPage() {
 
         {/* Live Preview Column */}
         <div className="space-y-5">
-          <div className="bg-white dark:bg-neutral-900/20 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-6 space-y-5">
+          <div className="bg-white dark:bg-neutral-900/20 border border-slate-100 dark:border-neutral-800/60 rounded-2xl p-6 space-y-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-neutral-800/60 select-none">
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
                   <Eye className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
                 </div>
-                <h3 className="font-sans font-black text-[12px] text-gray-800 dark:text-neutral-200 uppercase tracking-[0.08em]">
+                <h3 className="text-slate-500 font-medium tracking-wide text-xs">
                   Live App Preview
                 </h3>
               </div>
@@ -498,8 +498,13 @@ export default function BrandSettingsPage() {
               </div>
             </div>
 
-            {/* Mock Mobile Viewport */}
-            <div className="mx-auto max-w-[300px] w-full border border-gray-200 dark:border-neutral-800 rounded-[2rem] bg-zinc-50 dark:bg-[#060608] shadow-lg overflow-hidden flex flex-col min-h-[420px] font-sans select-none relative">
+            {/* Mock Mobile Viewport wrapped in realistic device bezel */}
+            <div className="mx-auto max-w-[300px] w-full border-[8px] border-slate-900 rounded-[2.5rem] bg-zinc-50 dark:bg-[#060608] shadow-xl overflow-hidden flex flex-col min-h-[420px] font-sans select-none relative pt-3">
+              
+              {/* Bezel Notch */}
+              <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-28 h-3.5 bg-slate-900 rounded-b-xl z-20 flex items-center justify-center">
+                <div className="w-8 h-1 bg-neutral-800 rounded-full" />
+              </div>
 
               {/* Status Bar */}
               <div className="h-5 bg-zinc-100 dark:bg-zinc-900/80 px-5 flex items-center justify-between text-[7px] font-bold text-gray-400">

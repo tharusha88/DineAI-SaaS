@@ -84,7 +84,7 @@ export default function QRCenterPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-3 pb-6 font-sans">
       {/* Dynamic @media print CSS */}
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
@@ -113,7 +113,7 @@ export default function QRCenterPage() {
       `}} />
 
       {/* Page Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-900 pb-5 page-header">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-900 pb-2 page-header">
         <div className="space-y-0.5">
           <h2 className="text-xl font-sans font-black text-gray-900 dark:text-white tracking-tight">
             QR Code Center
@@ -125,7 +125,7 @@ export default function QRCenterPage() {
 
         <button
           onClick={handlePrintAll}
-          className="print-btn-main h-10 px-4 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[11px] font-bold transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
+          className="print-btn-main h-8 px-3 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[10px] font-bold transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
         >
           <Printer className="w-3.5 h-3.5" />
           <span>Print All QRs</span>
@@ -133,8 +133,8 @@ export default function QRCenterPage() {
       </div>
 
       {/* Add New Table Code */}
-      <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-5 action-bar">
-        <p className="text-[10px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em] mb-3 select-none">
+      <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-3 action-bar shadow-sm max-w-md">
+        <p className="text-[9px] font-black text-gray-400 dark:text-neutral-600 uppercase tracking-[0.12em] mb-2 select-none">
           Add New Table Code
         </p>
 
@@ -146,7 +146,7 @@ export default function QRCenterPage() {
               value={newTableNum}
               onChange={(e) => setNewTableNum(e.target.value)}
               required
-              className="bg-gray-50 border border-gray-200/80 dark:bg-neutral-900 dark:border-neutral-800 rounded-xl px-4 h-10 text-[12px] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-neutral-600 focus:outline-none focus:border-gray-400 dark:focus:border-neutral-600 transition-colors w-full"
+              className="bg-gray-50 border border-gray-200/80 dark:bg-neutral-900 dark:border-neutral-800 rounded-xl px-3 h-8 text-[11px] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-neutral-600 focus:outline-none focus:border-gray-400 dark:focus:border-neutral-600 transition-colors w-full"
             />
             {errorMsg && (
               <span className="text-[10px] text-rose-500 font-semibold pl-1">
@@ -157,7 +157,7 @@ export default function QRCenterPage() {
 
           <button
             type="submit"
-            className="h-10 px-5 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 select-none"
+            className="h-8 px-4 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[10px] font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 select-none"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Table</span>
@@ -172,7 +172,7 @@ export default function QRCenterPage() {
           <span className="text-xs font-bold uppercase tracking-wider font-syne select-none">Loading QR Cards...</span>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 qr-grid">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 qr-grid">
           {tablesList.map((tblNum) => (
             <QRCard key={tblNum} tableNumber={tblNum} baseUrl={baseUrl} />
           ))}

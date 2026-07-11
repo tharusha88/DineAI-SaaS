@@ -53,6 +53,7 @@ interface TableStatusMapped {
   billAmount: number;
   guestsCount: number;
   timeElapsed: string;
+  minutesElapsed: number;
   activeSessionId?: string;
   guestsList: string[];
   orders: {
@@ -151,6 +152,7 @@ export default function LiveTablesPage() {
           let billAmount = 0;
           let guestsCount = 0;
           let timeElapsed = '';
+          let minutesElapsed = 0;
           let guestsList: string[] = [];
           let ordersMapped: TableStatusMapped['orders'] = [];
 
@@ -162,6 +164,7 @@ export default function LiveTablesPage() {
             if (activeSession.created_at) {
               const elapsedMs = Date.now() - new Date(activeSession.created_at).getTime();
               const minutes = Math.floor(elapsedMs / 60000);
+              minutesElapsed = minutes;
               if (minutes < 1) {
                 timeElapsed = 'Just now';
               } else if (minutes < 60) {
@@ -207,6 +210,7 @@ export default function LiveTablesPage() {
             billAmount,
             guestsCount: isOccupied ? guestsCount : 0,
             timeElapsed: isOccupied ? timeElapsed : '',
+            minutesElapsed: isOccupied ? minutesElapsed : 0,
             activeSessionId: activeSession?.id,
             guestsList,
             orders: ordersMapped
@@ -338,7 +342,7 @@ export default function LiveTablesPage() {
   }
 
   return (
-    <div className="space-y-8 pb-16 select-none font-sans relative">
+    <div className="space-y-3 pb-6 select-none font-sans relative">
       
       {/* Toast Notification Banner */}
       {alertMsg && (
@@ -418,7 +422,7 @@ export default function LiveTablesPage() {
       )}
 
       {/* Top Header Row */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-900 pb-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100 dark:border-neutral-900 pb-2">
         <div className="space-y-0.5">
           <h2 className="text-xl font-sans font-black text-gray-900 dark:text-white tracking-tight">
             Live Tables Hub
@@ -432,7 +436,7 @@ export default function LiveTablesPage() {
           <button
             onClick={() => fetchTablesData(true)}
             disabled={refreshing}
-            className="h-9 w-9 rounded-xl bg-gray-50 border border-gray-200/80 dark:bg-neutral-900 dark:border-neutral-800 text-gray-400 hover:text-gray-700 dark:hover:text-neutral-300 flex items-center justify-center transition-all cursor-pointer select-none"
+            className="h-8 w-8 rounded-xl bg-gray-50 border border-gray-200/80 dark:bg-neutral-900 dark:border-neutral-800 text-gray-400 hover:text-gray-700 dark:hover:text-neutral-300 flex items-center justify-center transition-all cursor-pointer select-none"
             title="Refresh Live Data"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-primary' : ''}`} />
@@ -440,7 +444,7 @@ export default function LiveTablesPage() {
 
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="h-9 px-4 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[11px] font-bold transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
+            className="h-8 px-3 rounded-xl bg-gray-950 dark:bg-neutral-800 hover:bg-gray-800 dark:hover:bg-neutral-700 text-white text-[10px] font-bold transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" />
             <span>Create Table</span>
@@ -449,33 +453,33 @@ export default function LiveTablesPage() {
       </div>
 
       {/* Overview Analytics Metrics Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         
         {/* Metric 1: Total Configured Tables */}
-        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors">
+        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col justify-between gap-2 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors shadow-sm">
           <div className="flex items-start justify-between">
-            <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-[0.1em]">Total Tables</span>
+            <span className="text-[9px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-widest">Total Tables</span>
             <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
               <LayoutGrid className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
             </div>
           </div>
           <div>
-            <p className="text-[22px] font-black text-gray-900 dark:text-white tracking-tight leading-none">{totalTables}</p>
+            <p className="text-xl font-black text-gray-900 dark:text-white tracking-tight leading-none">{totalTables}</p>
             <p className="text-[10px] text-gray-400 dark:text-neutral-500 mt-2">Active configuration</p>
           </div>
         </div>
 
         {/* Metric 2: Occupied vs Available */}
-        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors">
+        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col justify-between gap-2 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors shadow-sm">
           <div className="flex items-start justify-between">
-            <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-[0.1em]">Occupied Status</span>
+            <span className="text-[9px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-widest">Occupied Status</span>
             <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
               <Users className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
             </div>
           </div>
           <div>
-            <p className="text-[22px] font-black text-gray-900 dark:text-white tracking-tight leading-none">
-              {occupiedTables}<span className="text-base font-semibold text-gray-400 dark:text-neutral-500"> / {availableTables} free</span>
+            <p className="text-xl font-black text-gray-900 dark:text-white tracking-tight leading-none">
+              {occupiedTables}<span className="text-[11px] font-semibold text-gray-400 dark:text-neutral-500"> / {availableTables} free</span>
             </p>
             <p className="text-[10px] text-gray-400 dark:text-neutral-500 mt-2">
               {occupiedTables > 0 ? (
@@ -489,31 +493,31 @@ export default function LiveTablesPage() {
         </div>
 
         {/* Metric 3: Active Guests Count */}
-        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors">
+        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col justify-between gap-2 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors shadow-sm">
           <div className="flex items-start justify-between">
-            <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-[0.1em]">Active Guests</span>
+            <span className="text-[9px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-widest">Active Guests</span>
             <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
               <Sparkles className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
             </div>
           </div>
           <div>
-            <p className="text-[22px] font-black text-gray-900 dark:text-white tracking-tight leading-none">
-              {totalActiveGuests}<span className="text-base font-semibold text-gray-400 dark:text-neutral-500"> pax</span>
+            <p className="text-xl font-black text-gray-900 dark:text-white tracking-tight leading-none flex items-baseline gap-1.5">
+              {totalActiveGuests}<span className="text-[11px] font-semibold text-gray-400 dark:text-neutral-500">pax</span>
             </p>
             <p className="text-[10px] text-gray-400 dark:text-neutral-500 mt-2">Currently connected</p>
           </div>
         </div>
 
         {/* Metric 4: Total Live Billing */}
-        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors">
+        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col justify-between gap-2 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors shadow-sm">
           <div className="flex items-start justify-between">
-            <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-[0.1em]">Live Billing</span>
+            <span className="text-[9px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-widest">Live Billing</span>
             <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
               <DollarSign className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
             </div>
           </div>
           <div>
-            <p className="text-[22px] font-black text-gray-900 dark:text-white tracking-tight leading-none">
+            <p className="text-xl font-black text-gray-900 dark:text-white tracking-tight leading-none">
               {formatLKR(totalPendingBilling)}
             </p>
             <p className="text-[10px] text-gray-400 dark:text-neutral-500 mt-2">Unpaid session carts</p>
@@ -523,12 +527,12 @@ export default function LiveTablesPage() {
       </div>
 
       {/* Main Responsive Grid Layout for Dining Tables */}
-      <div className="space-y-4">
+      <div className="space-y-3">
         <h3 className="text-xs font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-widest select-none">
           Live Restaurant Floor Grid
         </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 xl:gap-6">
           {tables.map((table) => {
             const isOccupied = table.status === 'occupied';
             const isExpanded = !!expandedTables[table.id];
@@ -544,7 +548,7 @@ export default function LiveTablesPage() {
                 `}
               >
                 {/* Table Header Details Panel */}
-                <div className={`p-5 flex items-center justify-between border-b transition-colors
+                <div className={`p-4 flex items-center justify-between border-b transition-colors
                   ${isOccupied 
                     ? 'bg-primary/[0.02] border-primary/10' 
                     : 'bg-gray-50/40 border-gray-100 dark:bg-neutral-900/10 dark:border-gray-900'
@@ -589,9 +593,9 @@ export default function LiveTablesPage() {
                 </div>
 
                 {/* Table Summary Info */}
-                <div className="p-5 flex flex-col gap-4">
+                <div className="p-4 flex flex-col gap-3">
                   {isOccupied ? (
-                    <div className="grid grid-cols-2 gap-4 text-xs font-sans">
+                    <div className="grid grid-cols-2 gap-3 text-xs font-sans">
                       <div className="space-y-0.5 bg-gray-50/50 dark:bg-neutral-900/40 p-3 rounded-xl border border-gray-100 dark:border-gray-900">
                         <span className="text-[10px] text-gray-400 dark:text-neutral-500 font-bold block uppercase tracking-wider">
                           Active Guests
@@ -607,8 +611,10 @@ export default function LiveTablesPage() {
                           Session Duration
                         </span>
                         <div className="flex items-center gap-1.5 text-gray-800 dark:text-neutral-200 font-extrabold mt-1">
-                          <Clock className="w-3.5 h-3.5 text-gray-400" />
-                          <span>{table.timeElapsed}</span>
+                          <Clock className={`w-3.5 h-3.5 ${table.minutesElapsed > 120 ? 'text-amber-500' : 'text-gray-400'}`} />
+                          <span className={table.minutesElapsed > 120 ? 'text-amber-600 font-semibold dark:text-amber-500' : ''}>
+                            {table.timeElapsed}
+                          </span>
                         </div>
                       </div>
                     </div>

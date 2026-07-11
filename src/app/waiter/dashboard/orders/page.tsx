@@ -137,7 +137,7 @@ export default function WaiterOrdersPage() {
         fetchOrders();
 
         const channel = supabase
-            .channel('realtime-orders-tracker')
+            .channel(`realtime_orders_tracker_${Math.random().toString(36).substring(7)}`)
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'cooking_batches' },

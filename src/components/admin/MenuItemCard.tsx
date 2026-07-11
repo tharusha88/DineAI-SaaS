@@ -57,7 +57,7 @@ export default function MenuItemCard({
     <div className="bg-white dark:bg-[#0a0a0a] border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 flex flex-col group">
       
       {/* Top Image Area */}
-      <div className="h-44 w-full bg-gray-100 dark:bg-neutral-900/50 border-b border-gray-100 dark:border-gray-800/80 relative flex items-center justify-center overflow-hidden">
+      <div className="h-28 w-full bg-gray-100 dark:bg-neutral-900/50 border-b border-gray-100 dark:border-gray-800/80 relative flex items-center justify-center overflow-hidden">
         {item.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -74,7 +74,7 @@ export default function MenuItemCard({
 
         {/* Category Badge on top of image */}
         <div className="absolute top-3 left-3">
-          <span className={`px-2.5 py-1 rounded-full text-[9px] font-sans font-black uppercase tracking-wider shadow-sm ${getCategoryBadgeStyle(item.category)}`}>
+          <span className="px-2.5 py-1 rounded-full text-[10px] font-sans font-semibold uppercase tracking-wider shadow-sm bg-black/60 backdrop-blur-md text-white border border-white/10">
             {item.category}
           </span>
         </div>
@@ -90,23 +90,23 @@ export default function MenuItemCard({
       </div>
 
       {/* Body Info */}
-      <div className="p-5 flex-1 flex flex-col gap-2">
+      <div className="p-3 flex-1 flex flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2">
-          <h4 className="font-syne font-black text-base text-gray-900 dark:text-white leading-snug group-hover:text-primary transition-colors">
+          <h4 className="font-syne font-black text-sm text-gray-900 dark:text-white leading-snug group-hover:text-primary transition-colors">
             {item.name}
           </h4>
-          <span className="font-syne font-black text-sm text-primary whitespace-nowrap shrink-0">
+          <span className="font-syne font-black text-xs text-primary whitespace-nowrap shrink-0">
             {formatPrice(item.price)}
           </span>
         </div>
 
-        <p className="text-xs text-gray-500 dark:text-neutral-400 font-sans leading-relaxed line-clamp-2">
+        <p className="text-[10px] text-gray-500 dark:text-neutral-400 font-sans leading-relaxed line-clamp-2">
           {item.description || 'No description provided for this menu item.'}
         </p>
       </div>
 
       {/* Footer Actions */}
-      <div className="px-5 py-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-[#0a0a0a]/50 flex items-center justify-between gap-3">
+      <div className="px-4 pb-4 pt-3 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-[#0a0a0a]/50 flex items-center justify-between gap-2">
         {/* Available Toggle Switch */}
         <label className="flex items-center gap-2.5 cursor-pointer select-none">
           <div className="relative">
