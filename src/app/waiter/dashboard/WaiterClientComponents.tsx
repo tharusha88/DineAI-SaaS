@@ -359,7 +359,7 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
             const { error: callError } = await supabase
                 .from('waiter_calls')
                 .update({
-                    status: 'attended',
+                    status: 'resolved',
                     attended_by: currentWaiter.id
                 })
                 .eq('id', callId);
