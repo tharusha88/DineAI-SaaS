@@ -13,14 +13,14 @@ export async function processOrderToKDS(
         const supabase = supabaseAdmin;
 
         // 1. Cooking Load Balancer (Time-Window Aggregation)
-        // Check if an existing batch in cooking_batches exists for this item_id with status = 'pending' created within the last 30 seconds.
-        const timeWindow = new Date(Date.now() - 30 * 1000).toISOString();
+        // Check if an existing batch in cooking_batches exists for this item_id with status IN ('pending', 'cooking') created within the last 4 minutes.
+        const timeWindow = new Date(Date.now() - 4 * 60 * 1000).toISOString();
 
         const { data: existingBatch, error: findBatchError } = await supabase
             .from('cooking_batches')
             .select('id, total_quantity')
             .eq('item_id', itemId)
-            .eq('status', 'pending')
+            .in('status', ['pending', 'cooking'])
             .gte('created_at', timeWindow)
             .order('created_at', { ascending: false })
             .limit(1)
@@ -147,16 +147,8 @@ export async function completeCookingBatch(batchId: string, chefId: string) {
             return { success: false, error: 'Failed to complete cooking batch.' };
         }
 
-        // 2. Update all linked cart_items (where batch_id = batchId) status to 'served'.
-        const { error: updateCartItemsError } = await supabase
-            .from('cart_items')
-            .update({ status: 'served' })
-            .eq('batch_id', batchId);
-
-        if (updateCartItemsError) {
-            console.error('Error serving cart items linked to batch:', updateCartItemsError);
-            return { success: false, error: 'Failed to update ordered items status.' };
-        }
+        // 2. We do NOT update cart_items status to 'served' here.
+        // The waiter will update them to 'served' when delivering.
 
         // 3. Decrement that chef's current_queue_weight by 1 in kitchen_staff (ensure it never drops below 0).
         const { data: chef, error: chefError } = await supabase

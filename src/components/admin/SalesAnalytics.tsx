@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect } from 'react';
-import { TrendingUp, ShoppingBag, Users, ArrowUpRight, Clock, CalendarRange, BarChart2, TrendingDown, Minus } from 'lucide-react';
+import { TrendingUp, ShoppingBag, Users, ArrowUpRight, Clock, CalendarRange, BarChart2, TrendingDown, Minus, CalendarDays } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 interface Payment {
@@ -31,6 +31,7 @@ interface SalesAnalyticsProps {
   activePrepCount: number;
   occupiedTablesCount: number;
   totalTablesCount: number;
+  currentDate?: string;
 }
 
 type FilterType = 'daily' | 'weekly' | 'monthly';
@@ -43,12 +44,31 @@ export default function SalesAnalytics({
   activePrepCount = 0,
   occupiedTablesCount = 0,
   totalTablesCount = 0,
+  currentDate = '',
 }: SalesAnalyticsProps) {
   const [timeFilter, setTimeFilter] = useState<FilterType>('weekly');
   const [isMounted, setIsMounted] = useState(false);
+  const [isConnected, setIsConnected] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
     setIsMounted(true);
+
+    // Mock network status changes for dynamic UI demonstration
+    const interval = setInterval(() => {
+      setIsSyncing(true);
+      setTimeout(() => {
+        setIsSyncing(false);
+        // Occasionally simulate a brief disconnect
+        if (Math.random() > 0.85) {
+          setIsConnected(false);
+          // Reconnect after 3 seconds
+          setTimeout(() => setIsConnected(true), 3000);
+        }
+      }, 1000);
+    }, 8000);
+
+    return () => clearInterval(interval);
   }, []);
 
   const formatCurrency = (val: number) => {
@@ -206,66 +226,101 @@ export default function SalesAnalytics({
   ];
 
   return (
-    <div className="space-y-6 font-sans">
+    <div className="space-y-4 font-sans relative">
       
-      {/* ── Time Filter Segmented Control ── */}
-      <div className="flex items-center gap-1 bg-gray-100/70 dark:bg-neutral-900/60 p-1 rounded-xl w-fit border border-gray-200/50 dark:border-neutral-800/50 select-none">
-        {filterOptions.map(({ key, label, icon }) => (
-          <button
-            key={key}
-            onClick={() => setTimeFilter(key)}
-            className={`h-8 px-4 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all duration-150
-              ${timeFilter === key
-                ? 'bg-white dark:bg-neutral-800 text-gray-900 dark:text-white shadow-sm border border-gray-200/60 dark:border-neutral-700/60'
-                : 'text-gray-500 hover:text-gray-700 dark:text-neutral-500 dark:hover:text-neutral-300'
-              }
-            `}
-          >
-            <span className={timeFilter === key ? 'text-gray-500 dark:text-neutral-400' : 'text-gray-400 dark:text-neutral-600'}>{icon}</span>
-            <span>{label}</span>
-          </button>
-        ))}
+      {/* ── Compact Dashboard Header & Filters ── */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-100 dark:border-neutral-900 pb-3">
+        <div className="space-y-0.5">
+          <h2 className="text-xl font-sans font-black text-gray-900 dark:text-white tracking-tight">
+            Dashboard Overview
+          </h2>
+          <p className="text-[11px] text-gray-400 dark:text-neutral-500 font-sans">
+            Here is what&apos;s happening at your restaurant today.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {/* Time Filter Segmented Control */}
+          <div className="flex items-center gap-1 bg-gray-100/70 dark:bg-neutral-900/60 p-1 rounded-xl w-fit border border-gray-200/50 dark:border-neutral-800/50 select-none">
+            {filterOptions.map(({ key, label, icon }) => (
+              <button
+                key={key}
+                onClick={() => setTimeFilter(key)}
+                className={`h-8 px-4 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all duration-150
+                  ${timeFilter === key
+                    ? 'bg-white dark:bg-neutral-800 text-gray-900 dark:text-white shadow-sm border border-gray-200/60 dark:border-neutral-700/60'
+                    : 'text-gray-500 hover:text-gray-700 dark:text-neutral-500 dark:hover:text-neutral-300'
+                  }
+                `}
+              >
+                <span className={timeFilter === key ? 'text-gray-500 dark:text-neutral-400' : 'text-gray-400 dark:text-neutral-600'}>{icon}</span>
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+
+          {currentDate && (
+            <div className="hidden md:inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200/80 dark:bg-neutral-900/60 dark:border-neutral-800 select-none">
+              <CalendarDays className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
+              <span className="text-[11px] font-sans font-semibold text-gray-600 dark:text-neutral-400">{currentDate}</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ── Metrics Cards Row ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
         
         {/* Revenue */}
-        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors group">
-          <div className="flex items-start justify-between">
-            <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-[0.1em]">
+        <div className="bg-white dark:bg-neutral-900/30 border border-slate-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col justify-between gap-2 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors group shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden">
+          <TrendingUp className="absolute right-[-10px] bottom-[-10px] opacity-[0.03] dark:opacity-[0.05] w-24 h-24 text-gray-400 dark:text-white pointer-events-none" />
+          <div className="flex items-start justify-between z-10">
+            <span className="text-slate-500 font-medium tracking-wide text-xs">
               {metrics.label} Revenue
             </span>
             <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
               <TrendingUp className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
             </div>
           </div>
-          <div>
-            <p className="text-[22px] font-black text-gray-900 dark:text-white tracking-tight leading-none">
+          <div className="z-10">
+            <p className="text-xl font-black text-gray-900 dark:text-white tracking-tight leading-none">
               {formatCurrency(metrics.revenue)}
             </p>
             <div className="flex items-center gap-1 mt-2">
-              <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-500">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live sync
-              </span>
+              {isSyncing ? (
+                <span className="flex items-center gap-1 text-[10px] font-bold text-amber-500 animate-pulse">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  Syncing...
+                </span>
+              ) : isConnected ? (
+                <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-500">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Live sync
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-[10px] font-bold text-rose-500">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
+                  Disconnected
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Orders */}
-        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors group">
-          <div className="flex items-start justify-between">
-            <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-[0.1em]">
+        <div className="bg-white dark:bg-neutral-900/30 border border-slate-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col justify-between gap-2 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors group shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden">
+          <ShoppingBag className="absolute right-[-10px] bottom-[-10px] opacity-[0.03] dark:opacity-[0.05] w-24 h-24 text-gray-400 dark:text-white pointer-events-none" />
+          <div className="flex items-start justify-between z-10">
+            <span className="text-slate-500 font-medium tracking-wide text-xs">
               {metrics.label} Orders
             </span>
             <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
               <ShoppingBag className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
             </div>
           </div>
-          <div>
-            <p className="text-[22px] font-black text-gray-900 dark:text-white tracking-tight leading-none">
-              {metrics.orders} <span className="text-base font-semibold text-gray-400 dark:text-neutral-500">tickets</span>
+          <div className="z-10">
+            <p className="text-xl font-black text-gray-900 dark:text-white tracking-tight leading-none flex items-baseline gap-1.5">
+              {metrics.orders} <span className="text-[11px] font-semibold text-gray-400 dark:text-neutral-500">tickets</span>
             </p>
             <p className="text-[10px] text-gray-400 dark:text-neutral-500 mt-2 font-sans">
               Avg: <span className="font-bold text-gray-600 dark:text-neutral-400">{formatCurrency(metrics.avgOrderValue)}</span>
@@ -274,18 +329,19 @@ export default function SalesAnalytics({
         </div>
 
         {/* Dining Occupancy */}
-        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors group">
-          <div className="flex items-start justify-between">
-            <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-[0.1em]">
+        <div className="bg-white dark:bg-neutral-900/30 border border-slate-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col justify-between gap-2 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors group shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden">
+          <Users className="absolute right-[-10px] bottom-[-10px] opacity-[0.03] dark:opacity-[0.05] w-24 h-24 text-gray-400 dark:text-white pointer-events-none" />
+          <div className="flex items-start justify-between z-10">
+            <span className="text-slate-500 font-medium tracking-wide text-xs">
               Dining Occupancy
             </span>
             <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
               <Users className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
             </div>
           </div>
-          <div>
-            <p className="text-[22px] font-black text-gray-900 dark:text-white tracking-tight leading-none">
-              {occupiedTablesCount}<span className="text-base font-semibold text-gray-400 dark:text-neutral-500"> / {totalTablesCount}</span>
+          <div className="z-10">
+            <p className="text-xl font-black text-gray-900 dark:text-white tracking-tight leading-none flex items-baseline gap-1.5">
+              {occupiedTablesCount} <span className="text-[11px] font-semibold text-gray-400 dark:text-neutral-500">/ {totalTablesCount}</span>
             </p>
             <p className="text-[10px] text-gray-400 dark:text-neutral-500 mt-2">
               {occupiedTablesCount > 0 ? (
@@ -299,18 +355,19 @@ export default function SalesAnalytics({
         </div>
 
         {/* Kitchen */}
-        <div className="bg-white dark:bg-neutral-900/30 border border-gray-100 dark:border-neutral-800/60 rounded-2xl p-5 flex flex-col justify-between gap-3 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors group">
-          <div className="flex items-start justify-between">
-            <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-[0.1em]">
+        <div className="bg-white dark:bg-neutral-900/30 border border-slate-100 dark:border-neutral-800/60 rounded-2xl p-4 flex flex-col justify-between gap-2 hover:border-gray-200 dark:hover:border-neutral-700/60 transition-colors group shadow-[0_8px_30px_rgb(0,0,0,0.04)] relative overflow-hidden">
+          <BarChart2 className="absolute right-[-10px] bottom-[-10px] opacity-[0.03] dark:opacity-[0.05] w-24 h-24 text-gray-400 dark:text-white pointer-events-none" />
+          <div className="flex items-start justify-between z-10">
+            <span className="text-slate-500 font-medium tracking-wide text-xs">
               Kitchen Queue
             </span>
             <div className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center">
               <BarChart2 className="w-3.5 h-3.5 text-gray-400 dark:text-neutral-500" />
             </div>
           </div>
-          <div>
-            <p className="text-[22px] font-black text-gray-900 dark:text-white tracking-tight leading-none">
-              {activePrepCount} <span className="text-base font-semibold text-gray-400 dark:text-neutral-500">KOTs</span>
+          <div className="z-10">
+            <p className="text-xl font-black text-gray-900 dark:text-white tracking-tight leading-none flex items-baseline gap-1.5">
+              {activePrepCount} <span className="text-[11px] font-semibold text-gray-400 dark:text-neutral-500">KOTs</span>
             </p>
             <p className="text-[10px] text-gray-400 dark:text-neutral-500 mt-2">
               Pending or cooking batches
@@ -389,7 +446,7 @@ export default function SalesAnalytics({
                         return (
                           <div className="bg-gray-950 dark:bg-white text-white dark:text-gray-950 text-[11px] font-sans py-2.5 px-3.5 rounded-xl shadow-2xl border border-neutral-800 dark:border-neutral-200">
                             <div className="text-[9px] text-neutral-400 dark:text-neutral-500 uppercase tracking-widest font-bold mb-1">
-                              {timeFilter === 'daily' ? `${data.label} – ${data.subLabel}` : `${data.label} (Rs. {data.subLabel})`}
+                              {timeFilter === 'daily' ? `${data.label} – ${data.subLabel}` : `${data.label} (Rs. ${data.subLabel})`}
                             </div>
                             <div className="text-primary font-black">{formatCurrency(data.revenue)}</div>
                           </div>

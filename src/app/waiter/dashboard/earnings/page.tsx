@@ -58,7 +58,7 @@ export default function WaiterEarningsPage() {
     const [loading, setLoading] = useState(true);
 
     // Dynamic stats computation
-    const totalTipsToday = earningsList.reduce((sum, item) => sum + Number(item.tip_amount || 0), 0);
+    const totalTipsToday = earningsList.reduce((sum, item) => sum + Number(item.tipped_amount || 0), 0);
     const ordersServedCount = earningsList.length;
     const basePayRate = 5000; // Rs. 5000 Daily Shift Base
 
@@ -73,7 +73,7 @@ export default function WaiterEarningsPage() {
                 if (user) {
                     const { data: earningsData, error: earningsError } = await supabase
                         .from('waiter_earnings')
-                        .select('id, table_number, bill_total, tip_amount, created_at')
+                        .select('id, table_number, bill_total, tipped_amount, created_at')
                         .eq('waiter_id', user.id)
                         .order('created_at', { ascending: false });
 
@@ -84,7 +84,7 @@ export default function WaiterEarningsPage() {
 
                     // Subscribe to real-time updates for waiter_earnings
                     channel = supabase
-                        .channel(`waiter_earnings_realtime_${user.id}`)
+                        .channel(`waiter_earnings_realtime_${user.id}_${Math.random().toString(36).substring(7)}`)
                         .on(
                             'postgres_changes',
                             {
@@ -388,9 +388,9 @@ export default function WaiterEarningsPage() {
                                                         {formatPrice(row.bill_total)}
                                                     </td>
                                                     <td className="p-4">
-                                                        {row.tip_amount > 0 ? (
+                                                        {row.tipped_amount > 0 ? (
                                                             <span className="font-bold text-emerald-400 font-mono">
-                                                                +{formatPrice(row.tip_amount)}
+                                                                +{formatPrice(row.tipped_amount)}
                                                             </span>
                                                         ) : (
                                                             <span className="text-slate-500 font-mono font-medium">

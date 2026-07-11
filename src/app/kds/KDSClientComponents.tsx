@@ -61,20 +61,16 @@ export function StartCookingButton({ batchId }: { batchId: string }) {
   };
 
   return (
-    <motion.button
+    <button
       onClick={handleStart}
       disabled={loading}
-      whileHover={loading ? {} : { scale: 1.03, y: -2, boxShadow: "0 0 30px rgba(217,78,43,0.5)" }}
-      whileTap={loading ? {} : ({ scale: 0.95, brightness: 0.9 } as any)}
-      transition={{ type: "spring", stiffness: 500, damping: 15 }}
-      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-[#E65430] to-[#B83A1B] hover:to-[#A33115] text-[#F7F5F2] font-bold py-3 px-5 uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4),0_4px_12px_rgba(184,58,27,0.2)] hover:shadow-[0_0_25px_rgba(230,84,48,0.45)] transition-all duration-300 ease-out active:scale-[0.97] cursor-pointer select-none disabled:opacity-50"
+      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-[#E65430] to-[#B83A1B] hover:scale-[1.01] hover:brightness-105 active:scale-[0.99] text-[#F7F5F2] font-bold py-3 px-5 uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4)] transition-all duration-200 ease-out cursor-pointer select-none disabled:opacity-50"
     >
-      <div className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
       {loading ? (
         <span className="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-white"></span>
       ) : null}
       {loading ? 'Starting...' : 'Start Cooking'}
-    </motion.button>
+    </button>
   );
 }
 
@@ -102,26 +98,29 @@ export function CompleteBatchButton({ batchId, chefId }: { batchId: string; chef
   };
 
   return (
-    <motion.button
+    <button
       onClick={handleComplete}
       disabled={loading || !chefId}
-      whileHover={loading || !chefId ? {} : { scale: 1.03, y: -2, boxShadow: "0 0 30px rgba(16,185,129,0.5)" }}
-      whileTap={loading || !chefId ? {} : ({ scale: 0.95, brightness: 0.9 } as any)}
-      transition={{ type: "spring", stiffness: 500, damping: 15 }}
-      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:to-emerald-800 text-white font-bold py-3 px-5 uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4),0_4px_12px_rgba(16,185,129,0.2)] hover:shadow-[0_0_25px_rgba(16,185,129,0.45)] transition-all duration-300 ease-out active:scale-[0.97] cursor-pointer select-none disabled:opacity-50"
+      className="w-full relative group overflow-hidden rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 hover:scale-[1.01] hover:brightness-105 active:scale-[0.99] text-white font-bold py-3 px-5 uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 border-t border-white/20 border-x border-white/5 shadow-[0_1px_2px_rgba(0,0,0,0.4)] transition-all duration-200 ease-out cursor-pointer select-none disabled:opacity-50"
     >
-      <div className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/10 to-transparent -skew-x-12 -translate-x-full group-hover:animate-[shimmer_1.5s_infinite]" />
       {loading ? (
         <span className="animate-spin rounded-full h-4 w-4 border-2 border-t-transparent border-white"></span>
       ) : null}
       {loading ? 'Completing...' : 'Mark as Ready'}
-    </motion.button>
+    </button>
   );
 }
 
-export function KDSRefresher() {
+export function KDSRefresher({ 
+  assignedCategories = [], 
+  assignedItems = [] 
+}: { 
+  assignedCategories?: string[], 
+  assignedItems?: string[] 
+}) {
   const router = useRouter();
   const [pendingCount, setPendingCount] = useState<number | null>(null);
+  const [isPending, startTransition] = useTransition();
 
   const playSound = () => {
     try {
@@ -159,10 +158,23 @@ export function KDSRefresher() {
 
   // Fetch the latest pending count directly from Supabase to compare
   const checkPendingCount = async (shouldPlaySound = false) => {
-    const { count } = await supabase
+    const { data: rawBatches } = await supabase
       .from('cooking_batches')
-      .select('*', { count: 'exact', head: true })
+      .select('item_id, menu_items!inner(category)')
       .eq('status', 'pending');
+
+    let count = 0;
+    if (rawBatches) {
+      const filtered = rawBatches.filter((batch: any) => {
+        if (assignedCategories.length === 0 && assignedItems.length === 0) return true;
+        const itemId = batch.item_id;
+        const category = Array.isArray(batch.menu_items) ? batch.menu_items[0]?.category : batch.menu_items?.category;
+        if (assignedItems.includes(itemId)) return true;
+        if (category && assignedCategories.includes(category)) return true;
+        return false;
+      });
+      count = filtered.length;
+    }
 
     const newCount = count || 0;
 
@@ -173,17 +185,10 @@ export function KDSRefresher() {
     setPendingCount(newCount);
   };
 
-  // Initial count load and polling fallback
+  // Initial count load only (realtime handles live sync)
   useEffect(() => {
     checkPendingCount(false);
-
-    const interval = setInterval(async () => {
-      await checkPendingCount(true);
-      router.refresh();
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -191,15 +196,17 @@ export function KDSRefresher() {
     console.log("🔥 KDS REALTIME COUNTER SUBSCRIPTION INITIALIZING...");
 
     const channel = supabase
-      .channel('custom-insert-channel')
+      .channel(`custom_insert_channel_${Math.random().toString(36).substring(7)}`)
       .on('postgres_changes', { event: '*', table: 'cooking_batches', schema: 'public' }, async (payload) => {
         console.log("📡 REALTIME EVENT CAUGHT, CHECKING COUNTS...");
 
         // Check the database counts and only play sound if pending count increased
         await checkPendingCount(true);
 
-        // Refresh server layout components
-        router.refresh();
+        // Refresh server layout components in background
+        startTransition(() => {
+          router.refresh();
+        });
       })
       .subscribe();
 
@@ -286,21 +293,14 @@ export function KDSNotificationCenter() {
     }
   };
 
-  // 1. Initial load and polling of active pending waiter calls
+  // 1. Initial load of active pending waiter calls (realtime handles sync)
   useEffect(() => {
     fetchCalls(false);
-
-    // Set up polling interval as a robust fallback for realtime replication
-    const interval = setInterval(() => {
-      fetchCalls(true);
-    }, 5000);
-
-    return () => clearInterval(interval);
   }, []);
   // 2. Realtime listener
   useEffect(() => {
     const channel = supabase
-      .channel('kds_waiter_calls')
+      .channel(`kds_waiter_calls_${Math.random().toString(36).substring(7)}`)
       .on(
         'postgres_changes',
         {

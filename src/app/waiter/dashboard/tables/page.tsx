@@ -108,7 +108,7 @@ export default function WaiterTablesPage() {
         fetchTables();
 
         const channel = supabase
-            .channel('realtime-tables-visualizer')
+            .channel(`realtime_tables_visualizer_${Math.random().toString(36).substring(7)}`)
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'tables' },

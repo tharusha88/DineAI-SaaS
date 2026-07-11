@@ -28,7 +28,7 @@ export default function Home() {
     {
       title: 'Admin Dashboard',
       description: 'Manage digital menus, table layouts, staff, and view live sales analytics.',
-      link: '/admin/dashboard',
+      link: '/admin/login',
       icon: <LayoutDashboard className="w-5 h-5" />,
       badge: 'Restaurant Manager',
       color: 'from-blue-500/20 to-indigo-500/10 border-blue-500/20 text-blue-400'
@@ -44,7 +44,7 @@ export default function Home() {
     {
       title: 'Waiter Station',
       description: 'Respond to service calls, track tables, and monitor shifts and tips.',
-      link: '/waiter/dashboard',
+      link: '/waiter/login',
       icon: <UserCheck className="w-5 h-5" />,
       badge: 'Service Staff',
       color: 'from-purple-500/20 to-pink-500/10 border-purple-500/20 text-purple-400'
@@ -52,7 +52,7 @@ export default function Home() {
     {
       title: 'Cashier Terminal',
       description: 'Settle manual billing requests, process cash payments, and checkout tables.',
-      link: '/cashier/dashboard',
+      link: '/cashier/login',
       icon: <CircleDollarSign className="w-5 h-5" />,
       badge: 'Billing Clerk',
       color: 'from-cyan-500/20 to-teal-500/10 border-cyan-500/20 text-cyan-400'

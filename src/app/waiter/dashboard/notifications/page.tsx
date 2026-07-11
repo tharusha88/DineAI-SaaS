@@ -110,7 +110,7 @@ export default function WaiterNotificationsPage() {
         fetchLogs();
 
         const channel = supabase
-            .channel('realtime-notification-logs')
+            .channel(`realtime_notification_logs_${Math.random().toString(36).substring(7)}`)
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'notification_logs' },
