@@ -396,7 +396,7 @@ export default function CashierClientDashboard({ initialRequests }: { initialReq
 
       // 4. Create payment record
       const sub = posCart.reduce((acc, c) => acc + (c.item.price * c.quantity), 0);
-      const serv = 200; // standard flat service charge
+      const serv = 100; // standard flat service charge
       const total = sub + serv;
 
       const { error: paymentErr } = await supabase

@@ -1,5 +1,5 @@
 import { createServerClient } from '@/utils/supabase/server';
-import { StartCookingButton, CompleteBatchButton, ElapsedTime, KDSRefresher, KDSNotificationCenter } from './KDSClientComponents';
+import { StartCookingButton, CompleteBatchButton, ElapsedTime, KDSRefresher, KDSNotificationCenter, ChefStatusBoard } from './KDSClientComponents';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,15 +11,23 @@ export default async function KDSPage() {
     let assignedCategories: string[] = [];
     let assignedItems: string[] = [];
     let chefName = 'Unassigned';
+    let chefStaffId: string | null = null;
     
     if (user) {
+        // Automatically make sure they are set to is_online = true when they load/refresh KDS
+        await supabase
+            .from('kitchen_staff')
+            .update({ is_online: true })
+            .eq('auth_id', user.id);
+
         const { data: staffData } = await supabase
             .from('kitchen_staff')
-            .select('name, assigned_categories, assigned_items')
+            .select('id, name, assigned_categories, assigned_items')
             .eq('auth_id', user.id)
             .single();
             
         if (staffData) {
+            chefStaffId = staffData.id;
             chefName = staffData.name;
             assignedCategories = staffData.assigned_categories || [];
             assignedItems = staffData.assigned_items || [];
@@ -44,17 +52,28 @@ export default async function KDSPage() {
 
     // 3. Filter batches for this specific Chef
     const filteredBatches = (rawBatches || []).filter((batch: any) => {
-        // If Chef has NO routing rules, they see EVERYTHING
-        if (assignedCategories.length === 0 && assignedItems.length === 0) return true;
-
         const itemId = batch.item_id;
         const category = Array.isArray(batch.menu_items) 
             ? batch.menu_items[0]?.category 
             : batch.menu_items?.category;
 
+        // Check if current logged in chef is a Master Chef / Expo (has NO routing rules)
+        const isMasterChef = assignedCategories.length === 0 && assignedItems.length === 0;
+
+        if (isMasterChef) {
+            // Master Chef / Expo sees EVERYTHING in the kitchen
+            return true;
+        }
+
+        // For Station Chefs (who have routing rules like Beverages):
+        // 1. If assigned directly to them, always show
+        if (chefStaffId && batch.chef_id === chefStaffId) return true;
+
+        // 2. Otherwise, check if it matches their assigned categories or items
         if (assignedItems.includes(itemId)) return true;
         if (category && assignedCategories.includes(category)) return true;
 
+        // Otherwise, hide
         return false;
     });
 
@@ -107,21 +126,24 @@ export default async function KDSPage() {
                     </div>
 
                     {/* Stats Summary */}
-                    <div className="flex flex-wrap items-center gap-4">
-                        <div className="bg-white/5 backdrop-blur-md border border-white/10 px-5 py-3 rounded-xl flex flex-col shadow-lg">
-                            <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold">Pending Queue</span>
-                            <span className="text-lg font-black font-mono text-amber-400 mt-1 drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]">{pendingBatches.length} Batches</span>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="bg-[#0C0D10]/45 backdrop-blur-md border border-white/5 px-4 h-10 rounded-xl flex items-center gap-3 shadow-md">
+                            <span className="text-zinc-400 text-[9px] uppercase tracking-widest font-black">Pending</span>
+                            <span className="text-sm font-black font-mono text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.3)]">{pendingBatches.length} Batches</span>
                         </div>
-                        <div className="bg-white/5 backdrop-blur-md border border-white/10 px-5 py-3 rounded-xl flex flex-col shadow-lg">
-                            <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold">Active Prep</span>
-                            <span className="text-lg font-black font-mono text-[#f56e4e] mt-1 drop-shadow-[0_0_8px_rgba(184,58,27,0.3)]">{cookingBatches.length} Batches</span>
+                        <div className="bg-[#0C0D10]/45 backdrop-blur-md border border-white/5 px-4 h-10 rounded-xl flex items-center gap-3 shadow-md">
+                            <span className="text-zinc-400 text-[9px] uppercase tracking-widest font-black">Active</span>
+                            <span className="text-sm font-black font-mono text-[#f56e4e] drop-shadow-[0_0_8px_rgba(184,58,27,0.3)]">{cookingBatches.length} Batches</span>
                         </div>
-                        <div className="bg-white/5 backdrop-blur-md border border-white/10 px-5 py-3 rounded-xl flex flex-col shadow-lg">
-                            <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold">Total Load</span>
-                            <span className="text-lg font-black font-mono text-zinc-200 mt-1 drop-shadow-[0_0_8px_rgba(255,255,255,0.15)]">{filteredBatches.length} Batches</span>
+                        <div className="bg-[#0C0D10]/45 backdrop-blur-md border border-white/5 px-4 h-10 rounded-xl flex items-center gap-3 shadow-md">
+                            <span className="text-zinc-400 text-[9px] uppercase tracking-widest font-black">Total Load</span>
+                            <span className="text-sm font-black font-mono text-zinc-200 drop-shadow-[0_0_8px_rgba(255,255,255,0.15)]">{filteredBatches.length} Batches</span>
                         </div>
                     </div>
                 </header>
+
+                {/* Chef Availability & Presence Status Board */}
+                <ChefStatusBoard />
 
                 {/* Main Kanban Board */}
                 {error ? (
@@ -160,34 +182,34 @@ export default async function KDSPage() {
                                     pendingBatches.map((batch) => (
                                         <div
                                             key={batch.id}
-                                            className="relative group bg-gradient-to-b from-zinc-900/90 to-zinc-950/95 backdrop-blur-xl border border-white/[0.05] hover:border-orange-500/30 rounded-2xl p-5 shadow-[0_8px_32px_rgba(0,0,0,0.5)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.7)] hover:-translate-y-1.5 transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] flex flex-col gap-4 overflow-hidden transform-gpu"
+                                            className="relative group bg-gradient-to-b from-zinc-900/90 to-zinc-950/95 backdrop-blur-xl border border-white/[0.05] hover:border-orange-500/30 rounded-xl p-4 shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.6)] hover:-translate-y-1 transition-all duration-400 ease-[cubic-bezier(0.25,1,0.5,1)] flex flex-col gap-3 overflow-hidden transform-gpu"
                                         >
                                             {/* Ambient background aura glow that appears on hover */}
-                                            <div className="absolute -inset-px bg-gradient-to-b from-white/[0.08] to-transparent rounded-2xl opacity-100 group-hover:opacity-0 transition-opacity duration-500 pointer-events-none" />
-                                            <div className="absolute -inset-px bg-gradient-to-b from-orange-500/10 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+                                            <div className="absolute -inset-px bg-gradient-to-b from-white/[0.08] to-transparent rounded-xl opacity-100 group-hover:opacity-0 transition-opacity duration-500 pointer-events-none" />
+                                            <div className="absolute -inset-px bg-gradient-to-b from-orange-500/10 to-transparent rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
                                             <div className="flex items-start justify-between gap-4">
                                                 <div>
-                                                    <span className="text-[10px] text-zinc-400 font-mono tracking-widest uppercase font-bold">
+                                                    <span className="text-[9px] text-zinc-500 font-mono tracking-wider uppercase font-bold leading-none">
                                                         Batch ID: {batch.id.slice(0, 8)}
                                                     </span>
-                                                    <h3 className="text-lg font-black text-zinc-100 tracking-tight mt-1">
+                                                    <h3 className="text-base font-bold text-zinc-100 tracking-tight mt-1 leading-tight">
                                                         {getItemName(batch.menu_items, batch.item_id)}
                                                     </h3>
                                                 </div>
-                                                <div className="bg-[#B83A1B]/20 text-[#f56e4e] font-bold border border-[#B83A1B]/30 px-3.5 py-1.5 rounded-xl text-[15px] flex items-center gap-2 shadow-sm">
-                                                    <span className="text-[10px] font-extrabold text-[#f56e4e]/70 tracking-wider">QTY</span>
+                                                <div className="bg-[#B83A1B]/15 text-[#f56e4e] font-bold border border-[#B83A1B]/25 px-2.5 py-1 rounded-lg text-sm flex items-center gap-1.5 shadow-sm leading-none shrink-0">
+                                                    <span className="text-[9px] font-extrabold text-[#f56e4e]/70 tracking-wider">QTY</span>
                                                     {batch.total_quantity}
                                                 </div>
                                             </div>
 
-                                            <div className="flex flex-wrap items-center justify-between border-t border-zinc-800/40 pt-4 gap-2">
+                                            <div className="flex flex-wrap items-center justify-between border-t border-zinc-800/40 pt-3 gap-2">
                                                 <div className="flex items-center gap-2">
-                                                    <div className="w-7 h-7 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-400 border border-zinc-700">
+                                                    <div className="w-6.5 h-6.5 rounded-full bg-zinc-800 flex items-center justify-center text-[10px] text-zinc-400 border border-zinc-700">
                                                         👨‍🍳
                                                     </div>
                                                     <div className="flex flex-col">
-                                                        <span className="text-[10px] text-zinc-500 leading-none">Assigned Chef</span>
-                                                        <span className="text-sm font-semibold text-zinc-300 mt-0.5">
+                                                        <span className="text-[9px] text-zinc-500 leading-none">Chef</span>
+                                                        <span className="text-xs font-semibold text-zinc-300 mt-0.5 leading-none">
                                                             {getChefName(batch.kitchen_staff)}
                                                         </span>
                                                     </div>
@@ -195,7 +217,7 @@ export default async function KDSPage() {
                                                 <ElapsedTime createdAt={batch.created_at} />
                                             </div>
 
-                                            <div className="mt-2">
+                                            <div className="mt-1">
                                                 <StartCookingButton batchId={batch.id} />
                                             </div>
                                         </div>
@@ -230,35 +252,35 @@ export default async function KDSPage() {
                                     cookingBatches.map((batch) => (
                                         <div
                                             key={batch.id}
-                                            className="relative group bg-gradient-to-b from-zinc-900/90 to-zinc-950/95 backdrop-blur-xl border border-white/[0.05] hover:border-orange-500/30 rounded-2xl p-5 shadow-[0_8px_32px_rgba(0,0,0,0.5)] hover:shadow-[0_20px_40px_rgba(0,0,0,0.7)] hover:-translate-y-1.5 transition-all duration-500 ease-[cubic-bezier(0.25,1,0.5,1)] flex flex-col gap-4 overflow-hidden transform-gpu"
+                                            className="relative group bg-gradient-to-b from-zinc-900/90 to-zinc-950/95 backdrop-blur-xl border border-white/[0.05] hover:border-orange-500/30 rounded-xl p-4 shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:shadow-[0_12px_32px_rgba(0,0,0,0.6)] hover:-translate-y-1 transition-all duration-400 ease-[cubic-bezier(0.25,1,0.5,1)] flex flex-col gap-3 overflow-hidden transform-gpu"
                                         >
                                             {/* Ambient background aura glow that appears on hover */}
-                                            <div className="absolute -inset-px bg-gradient-to-b from-white/[0.08] to-transparent rounded-2xl opacity-100 group-hover:opacity-0 transition-opacity duration-500 pointer-events-none" />
-                                            <div className="absolute -inset-px bg-gradient-to-b from-orange-500/10 to-transparent rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+                                            <div className="absolute -inset-px bg-gradient-to-b from-white/[0.08] to-transparent rounded-xl opacity-100 group-hover:opacity-0 transition-opacity duration-500 pointer-events-none" />
+                                            <div className="absolute -inset-px bg-gradient-to-b from-orange-500/10 to-transparent rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
                                             <div className="flex items-start justify-between gap-4">
                                                 <div>
-                                                    <span className="text-[10px] text-[#f56e4e] font-mono tracking-widest uppercase flex items-center gap-1 font-semibold">
+                                                    <span className="text-[9px] text-[#f56e4e] font-mono tracking-wider uppercase flex items-center gap-1 font-bold leading-none">
                                                         <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#B83A1B] animate-pulse shadow-[0_0_6px_#B83A1B]"></span>
                                                         Cooking Batch: {batch.id.slice(0, 8)}
                                                     </span>
-                                                    <h3 className="text-lg font-black text-zinc-100 tracking-tight mt-1">
+                                                    <h3 className="text-base font-bold text-zinc-100 tracking-tight mt-1 leading-tight">
                                                         {getItemName(batch.menu_items, batch.item_id)}
                                                     </h3>
                                                 </div>
-                                                <div className="bg-[#B83A1B]/20 text-[#f56e4e] font-bold border border-[#B83A1B]/30 px-3.5 py-1.5 rounded-xl text-[15px] flex items-center gap-2 shadow-sm">
-                                                    <span className="text-[10px] font-extrabold text-[#f56e4e]/70 tracking-wider">QTY</span>
+                                                <div className="bg-[#B83A1B]/15 text-[#f56e4e] font-bold border border-[#B83A1B]/25 px-2.5 py-1 rounded-lg text-sm flex items-center gap-1.5 shadow-sm leading-none shrink-0">
+                                                    <span className="text-[9px] font-extrabold text-[#f56e4e]/70 tracking-wider">QTY</span>
                                                     {batch.total_quantity}
                                                 </div>
                                             </div>
 
-                                            <div className="flex flex-wrap items-center justify-between border-t border-zinc-800/40 pt-4 gap-2">
+                                            <div className="flex flex-wrap items-center justify-between border-t border-zinc-800/40 pt-3 gap-2">
                                                 <div className="flex items-center gap-2">
-                                                    <div className="w-7 h-7 rounded-full bg-zinc-850 flex items-center justify-center text-xs font-bold text-zinc-300 border border-zinc-750">
+                                                    <div className="w-6.5 h-6.5 rounded-full bg-zinc-850 flex items-center justify-center text-[10px] text-zinc-300 border border-zinc-750">
                                                         👨‍🍳
                                                     </div>
                                                     <div className="flex flex-col">
-                                                        <span className="text-[10px] text-zinc-500 leading-none">Assigned Chef</span>
-                                                        <span className="text-sm font-semibold text-zinc-300 mt-0.5">
+                                                        <span className="text-[9px] text-zinc-500 leading-none">Chef</span>
+                                                        <span className="text-xs font-semibold text-zinc-300 mt-0.5 leading-none">
                                                             {getChefName(batch.kitchen_staff)}
                                                         </span>
                                                     </div>
@@ -266,7 +288,7 @@ export default async function KDSPage() {
                                                 <ElapsedTime createdAt={batch.created_at} />
                                             </div>
 
-                                            <div className="mt-2">
+                                            <div className="mt-1">
                                                 <CompleteBatchButton batchId={batch.id} chefId={batch.chef_id} />
                                             </div>
                                         </div>

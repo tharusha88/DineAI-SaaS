@@ -237,7 +237,7 @@ export async function finalizePaymentAndOrder(session_id: string, guest_token: s
       .from('menu_items')
       .select('id, price');
 
-    let totalBill = 2.00;
+    let totalBill = 100.00;
     if (cartItems && menuItems) {
       for (const item of cartItems) {
         const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
@@ -366,7 +366,7 @@ export async function recordPayment(session_id: string, guest_token: string, amo
       .from('menu_items')
       .select('id, price');
 
-    let totalBill = 2.00; // start with delivery fee
+    let totalBill = 100.00; // start with delivery fee
     if (cartItems && menuItems) {
       for (const item of cartItems) {
         const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
@@ -518,7 +518,7 @@ export async function finalizeMyItemsPayment(
       .from('menu_items')
       .select('id, price');
 
-    let totalBill = 2.00;
+    let totalBill = 100.00;
     if (cartItems && menuItems) {
       for (const item of cartItems) {
         const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);

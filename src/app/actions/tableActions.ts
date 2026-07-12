@@ -37,6 +37,55 @@ export async function clearTableSession(tableId: string, sessionId: string) {
       console.warn('Error closing waiter calls for session:', waiterError);
     }
 
+    // 4. Clean up any active kitchen cooking batches associated with this session's cart items
+    try {
+      const { data: sessionCartItems } = await supabaseAdmin
+        .from('cart_items')
+        .select('id, quantity, batch_id')
+        .eq('session_id', sessionId)
+        .not('batch_id', 'is', null);
+
+      if (sessionCartItems && sessionCartItems.length > 0) {
+        const batchIds = sessionCartItems.map(item => item.batch_id).filter(Boolean) as string[];
+        const uniqueBatchIds = Array.from(new Set(batchIds));
+
+        for (const batchId of uniqueBatchIds) {
+          const { data: linkedItems } = await supabaseAdmin
+            .from('cart_items')
+            .select('id, session_id, quantity')
+            .eq('batch_id', batchId);
+
+          if (linkedItems) {
+            const allBelongToSession = linkedItems.every(item => item.session_id === sessionId);
+            if (allBelongToSession) {
+              await supabaseAdmin
+                .from('cooking_batches')
+                .delete()
+                .eq('id', batchId);
+            } else {
+              const remainingQty = linkedItems
+                .filter(item => item.session_id !== sessionId)
+                .reduce((sum, item) => sum + item.quantity, 0);
+
+              if (remainingQty > 0) {
+                await supabaseAdmin
+                  .from('cooking_batches')
+                  .update({ total_quantity: remainingQty })
+                  .eq('id', batchId);
+              } else {
+                await supabaseAdmin
+                  .from('cooking_batches')
+                  .delete()
+                  .eq('id', batchId);
+              }
+            }
+          }
+        }
+      }
+    } catch (kdsCleanError) {
+      console.error('Error cleaning up cooking batches for cleared session:', kdsCleanError);
+    }
+
     return { success: true };
   } catch (err) {
     console.error('Unhandled error in clearTableSession action:', err);

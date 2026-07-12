@@ -79,9 +79,7 @@ export async function POST(req: NextRequest) {
             .from('payments')
             .update({
               transaction_id: payment_id,
-              status: 'completed',
-              tip_amount: tipAmount,
-              waiter_id: waiterId
+              status: 'completed'
             })
             .eq('id', existingByOrderId.id);
           if (updateError) paymentError = updateError;
@@ -106,9 +104,7 @@ export async function POST(req: NextRequest) {
             amount: parseFloat(payhere_amount),
             payment_method: `payhere:${order_id}`,
             transaction_id: payment_id,
-            status: 'completed',
-            tip_amount: tipAmount,
-            waiter_id: waiterId
+            status: 'completed'
           });
         if (insertError) paymentError = insertError;
       }
@@ -126,7 +122,7 @@ export async function POST(req: NextRequest) {
           .select('id')
           .eq('waiter_id', waiterId)
           .eq('table_number', tableNumber)
-          .eq('tip_amount', tipAmount)
+          .eq('tipped_amount', tipAmount)
           .gte('created_at', fiveMinutesAgo)
           .limit(1);
 
@@ -137,7 +133,7 @@ export async function POST(req: NextRequest) {
               waiter_id: waiterId,
               table_number: tableNumber || 'Unknown',
               bill_total: parseFloat(payhere_amount),
-              tip_amount: tipAmount
+              tipped_amount: tipAmount
             });
         }
       }

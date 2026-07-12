@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { updateCartItemQuantity } from '@/app/actions/cartActions';
 import { supabase } from '@/utils/supabase/client';
 import CheckoutButton from '@/components/CheckoutButton';
@@ -61,8 +62,31 @@ interface CartListProps {
 }
 
 export default function CartList({ initialCartItems, menuItems, sessionId, tableNumber, allMenuItems = [] }: CartListProps) {
+  const router = useRouter();
   const [cartItems, setCartItems] = useState<CartItem[]>(initialCartItems);
   const [payments, setPayments] = useState<Payment[]>([]);
+
+  // Redirect to success page if all ordered/served items are fully paid (paid session)
+  useEffect(() => {
+    const hasOrderedOrServedPaid = cartItems.some(
+      (item) => ['ordered', 'served'].includes(item.status) && item.is_paid
+    );
+    const hasUnpaidActive = cartItems.some(
+      (item) => item.status === 'added' || (['ordered', 'served'].includes(item.status) && !item.is_paid)
+    );
+    
+    if (hasOrderedOrServedPaid && !hasUnpaidActive) {
+      router.push(`/t/${tableNumber}/success`);
+    }
+  }, [cartItems, tableNumber, router]);
+
+  // Redirect to join page if not joined (no guest token in localStorage)
+  useEffect(() => {
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) {
+      window.location.href = `/t/${tableNumber}`;
+    }
+  }, [tableNumber]);
   
   // ── OPTIMISTIC UI: Remove React useTransition blocking ─────────────────
   // Hardcoding isPending to false allows rapid +/- clicks without UI freezing.
@@ -272,7 +296,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
       }
     });
 
-    const paidBillTotal = paidItemsSubtotal > 0 ? (paidItemsSubtotal + 2.00) : 0;
+    const paidBillTotal = paidItemsSubtotal > 0 ? (paidItemsSubtotal + 100.00) : 0;
     return Math.max(0, sessionTotalPaid - paidBillTotal);
   }, [payments, cartItems, menuItems]);
 
@@ -313,7 +337,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
     return itemsWithPricing.reduce((sum, item) => sum + item.totalItemPrice, 0);
   }, [itemsWithPricing]);
 
-  const deliveryFee = 2.00;
+  const deliveryFee = 100.00;
   const total = subtotal + deliveryFee;
 
   const myItemsTotal = useMemo(() => {
@@ -328,7 +352,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
     if (guestUnpaidSubtotal === 0) return 0;
 
     // Delivery fee share split equally
-    const myDeliveryFeeShare = 2.00 / guestCount;
+    const myDeliveryFeeShare = 100.00 / guestCount;
     return guestUnpaidSubtotal + myDeliveryFeeShare;
   }, [itemsWithPricing, currentGuestId, guestCount]);
 
@@ -373,7 +397,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
     <div className={`flex-grow flex flex-col justify-between transition-opacity duration-300 ${isPending ? 'opacity-70' : 'opacity-100'}`}>
 
       {/* Partially paid status banner */}
-      {totalPaid > 0 && (
+      {totalPaid > 0 && totalPaid < (total - 0.01) && (
         <div className="p-3 bg-[#FF5500]/10 border border-[#FF5500]/20 text-[#FF5500] text-[11px] rounded-2xl text-center font-bold animate-pulse mb-4 font-sans">
           Partially Paid: Rs. {totalPaid.toFixed(2)} of Rs. {total.toFixed(2)} has been paid by your table. Please checkout to settle the remaining balance.
         </div>
@@ -518,6 +542,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
           totalPaid={totalPaid}
           myItemsTotal={myItemsTotal}
           hasAddedItems={hasAddedItems}
+          payments={payments}
         />
       </div>
     </div>

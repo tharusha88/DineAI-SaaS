@@ -141,6 +141,14 @@ export default function ItemClient({ item, sessionId, tableNumber }: ItemClientP
   const displayRating = useMemo(() => localRating || item.rating.toFixed(1), [localRating, item.rating]);
   const displayReviewsCount = useMemo(() => localReviewsCount || item.reviewsCount || 0, [localReviewsCount, item.reviewsCount]);
 
+  // Redirect to join page if not joined (no guest token in localStorage)
+  useEffect(() => {
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) {
+      window.location.href = `/t/${tableNumber}`;
+    }
+  }, [tableNumber]);
+
   // Cart sync
   useEffect(() => {
     async function fetchCart() {
@@ -179,8 +187,7 @@ export default function ItemClient({ item, sessionId, tableNumber }: ItemClientP
     startTransition(async () => {
       const result = await addToCart({ sessionId, guestToken, itemId: item.id, quantity });
       if (result.success) {
-        if (type === 'order') router.push(`/t/${tableNumber}/cart`);
-        else router.push(`/t/${tableNumber}/menu`);
+        if (type === 'order' || type === 'add') router.push(`/t/${tableNumber}/cart`);
       } else {
         setError(result.error || 'Failed to update selection.');
       }

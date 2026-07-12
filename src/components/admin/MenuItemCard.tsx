@@ -12,6 +12,7 @@ export interface MenuItem {
   available: boolean;
   popular?: boolean;
   image?: string;
+  time?: string;
 }
 
 interface MenuItemCardProps {

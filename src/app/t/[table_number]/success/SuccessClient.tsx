@@ -57,12 +57,28 @@ export default function SuccessClient({
 
     // Record the PayHere return (idempotent - safe to call multiple times)
     recordPayHereReturn(orderId, sessionId, guestToken).then((result) => {
-      if (result.success && !result.alreadyRecorded) {
-        console.log('Payment recorded from PayHere return URL:', orderId);
+      if (result.success) {
+        console.log('Payment record processed:', orderId);
+        // Immediately refresh the local payments list
+        supabase
+          .from('payments')
+          .select('*')
+          .eq('session_id', sessionId)
+          .then(({ data }) => {
+            if (data) setPayments(data);
+          });
       }
     }).catch(console.error);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Redirect to join page if not joined (no guest token in localStorage)
+  useEffect(() => {
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) {
+      window.location.href = `/t/${tableNumber}`;
+    }
+  }, [tableNumber]);
 
   useEffect(() => {
     const savedName = localStorage.getItem('dineai_brand_name');
@@ -221,8 +237,21 @@ export default function SuccessClient({
     return Object.values(groups);
   }, [itemsWithPricing]);
 
-  const deliveryFee = 2.00;
+  const deliveryFee = 100.00;
   const total = subtotal + deliveryFee;
+
+  const currentPayment = useMemo(() => {
+    const orderId = searchParams.get('order_id');
+    if (!orderId) return null;
+    return payments.find((p) => p.payment_method === `payhere:${orderId}`);
+  }, [payments, searchParams]);
+
+  const hasPaidShare = useMemo(() => {
+    const guestToken = typeof window !== 'undefined' ? localStorage.getItem('dineai_guest_token') : null;
+    if (!guestToken) return false;
+    const shortToken = guestToken.slice(0, 8);
+    return payments.some((p) => p.payment_method && p.payment_method.includes(`Guest-${shortToken}`));
+  }, [payments]);
 
   // Determine current preparation stage
   // Stage 1: Order Confirmed (always true once placed)
@@ -252,7 +281,7 @@ export default function SuccessClient({
 
   const paymentStatus = useMemo(() => {
     const allPaid = itemsWithPricing.length > 0 && itemsWithPricing.every((item) => item.is_paid === true);
-    if (allPaid || (total > 2.00 && totalPaid >= total - 0.05)) {
+    if (allPaid || (total > 100.00 && totalPaid >= total - 0.05)) {
       return 'paid';
     }
     if (totalPaid > 0) {
@@ -516,12 +545,13 @@ export default function SuccessClient({
                       session_id={sessionId}
                       total={total}
                       totalPaid={totalPaid}
+                      payments={payments}
                       renderButton={(onClick) => (
                         <button 
                           onClick={onClick}
                           className="bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-[9px] font-bold px-2.5 py-1 rounded-full shadow-[0_0_10px_rgba(255,90,38,0.2)] transition-all active:scale-95 ml-2 whitespace-nowrap"
                         >
-                          Pay Now
+                          {hasPaidShare ? 'Pay for Others' : 'Pay Now'}
                         </button>
                       )}
                     />
@@ -589,8 +619,12 @@ export default function SuccessClient({
                 <span className="text-white font-bold">Rs. {deliveryFee.toFixed(2)}</span>
               </div>
               <div className="flex justify-between items-center pt-3 border-t border-white/5">
-                <span className="font-bold text-neutral-200">Amount Charged</span>
-                <span className="text-base font-black text-[#FF5A26]">Rs. {total.toFixed(2)}</span>
+                <span className="font-bold text-neutral-200">
+                  {currentPayment ? 'Your Share Charged' : 'Amount Charged'}
+                </span>
+                <span className="text-base font-black text-[#FF5A26]">
+                  Rs. {currentPayment ? Number(currentPayment.amount).toFixed(2) : total.toFixed(2)}
+                </span>
               </div>
             </div>
           </div>

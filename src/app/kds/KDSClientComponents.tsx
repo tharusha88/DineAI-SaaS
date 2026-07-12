@@ -525,3 +525,129 @@ export function ChefWorkloadDisplay({ batches }: { batches: any[] }) {
     </div>
   );
 }
+
+export function ChefStatusBoard() {
+  const router = useRouter();
+  const [staffList, setStaffList] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const fetchStaff = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('kitchen_staff')
+        .select('id, name, is_online, role')
+        .eq('role', 'kds')
+        .order('name', { ascending: true });
+
+      if (data) setStaffList(data);
+    } catch (err) {
+      console.error('Error fetching staff list:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStaff();
+
+    // Subscribe to realtime updates on kitchen_staff to keep the status board updated dynamically!
+    const channel = supabase
+      .channel(`kds_staff_status_board_${Math.random().toString(36).substring(7)}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'kitchen_staff' },
+        () => {
+          fetchStaff();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, []);
+
+  const handleToggle = async (staffId: string, currentOnline: boolean) => {
+    setTogglingId(staffId);
+    try {
+      const { error } = await supabase
+        .from('kitchen_staff')
+        .update({ is_online: !currentOnline })
+        .eq('id', staffId);
+
+      if (error) throw error;
+      
+      // Update local state optimistically
+      setStaffList((prev) =>
+        prev.map((s) => (s.id === staffId ? { ...s, is_online: !currentOnline } : s))
+      );
+
+      // Refresh the page so the server re-renders cooking batch chef assignments
+      router.refresh();
+    } catch (err) {
+      console.error('Failed to toggle chef status:', err);
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 p-4 bg-zinc-900/30 border border-white/5 rounded-2xl mb-6">
+        <span className="animate-spin rounded-full h-3.5 w-3.5 border border-t-transparent border-neutral-400"></span>
+        <span className="text-xs text-neutral-400 font-sans">Loading chef availability status board...</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-[#0C0D10]/40 backdrop-blur-md border border-white/5 px-4 py-2.5 rounded-xl mb-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Title & Info Section */}
+      <div className="flex items-center gap-2">
+        <span className="text-sm">🧑‍🍳</span>
+        <div className="flex flex-col">
+          <h3 className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">Chefs Presence & Availability</h3>
+          <p className="text-[9px] text-zinc-500 font-sans leading-none mt-0.5">Toggle online state to route batches.</p>
+        </div>
+      </div>
+
+      {/* Buttons & Status count Section */}
+      <div className="flex flex-wrap items-center gap-2">
+        {staffList.map((chef) => {
+          const isOnline = chef.is_online;
+          const isToggling = togglingId === chef.id;
+
+          return (
+            <button
+              key={chef.id}
+              onClick={() => handleToggle(chef.id, isOnline)}
+              disabled={isToggling}
+              className={`h-7 px-2.5 rounded-lg border flex items-center gap-2 transition-all cursor-pointer select-none active:scale-[0.98] ${
+                isOnline
+                  ? 'bg-emerald-500/[0.04] border-emerald-500/25 hover:border-emerald-500/40 text-emerald-300'
+                  : 'bg-white/[0.02] border-white/5 hover:border-white/10 text-zinc-500'
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 transition-all ${
+                isOnline 
+                  ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]' 
+                  : 'bg-zinc-700'
+              }`} />
+              <span className="text-[10px] font-bold tracking-tight leading-none">{chef.name}</span>
+              <span className={`text-[8px] font-sans font-extrabold uppercase tracking-wider leading-none px-1 py-0.5 rounded ${
+                isOnline ? 'bg-emerald-500/10 text-emerald-400' : 'bg-white/5 text-zinc-600'
+              }`}>
+                {isToggling ? '...' : (isOnline ? 'ON' : 'OFF')}
+              </span>
+            </button>
+          );
+        })}
+
+        <span className="h-7 px-2.5 bg-emerald-950/20 border border-emerald-800/20 text-emerald-400 font-mono text-[9px] rounded-lg font-bold uppercase tracking-wider flex items-center justify-center ml-1 select-none">
+          {staffList.filter(s => s.is_online).length} Online
+        </span>
+      </div>
+    </div>
+  );
+}
