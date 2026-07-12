@@ -455,7 +455,7 @@ export default function CheckoutButton({
                 ✓ Share Paid
               </span>
               <span className="text-base sm:text-lg font-bold text-white tracking-tight leading-none whitespace-nowrap">
-                Rs. {(total / activeSplitCount).toFixed(2)}
+                Rs. {(total / (activeSplitCount || 2)).toFixed(2)}
               </span>
             </>
           ) : activeSplitCount ? (
