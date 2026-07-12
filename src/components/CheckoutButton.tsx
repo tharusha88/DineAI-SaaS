@@ -14,6 +14,7 @@ interface CheckoutButtonProps {
   myItemsTotal?: number;
   hasAddedItems?: boolean;
   renderButton?: (onClick: () => void) => React.ReactNode;
+  payments?: any[];
 }
 
 export default function CheckoutButton({
@@ -22,13 +23,34 @@ export default function CheckoutButton({
   totalPaid = 0,
   myItemsTotal = 0,
   hasAddedItems = false,
-  renderButton
+  renderButton,
+  payments = []
 }: CheckoutButtonProps) {
   const router = useRouter();
   const params = useParams();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualPaySuccess, setManualPaySuccess] = useState(false);
+  
+  // Find any payment in this session that is a split payment
+  const activeSplitPayment = payments?.find(
+    (p) => p.payment_method && p.payment_method.startsWith('payhere:Order-Split-Count-')
+  );
+
+  // Parse split count from the active split payment if it exists
+  const activeSplitCount = React.useMemo(() => {
+    if (!activeSplitPayment) return null;
+    const match = activeSplitPayment.payment_method.match(/Order-Split-Count-(\d+)/);
+    return match ? parseInt(match[1], 10) : null;
+  }, [activeSplitPayment]);
+
+  // Check if current guest has already paid a split share
+  const hasPaidShare = React.useMemo(() => {
+    const guestToken = typeof window !== 'undefined' ? localStorage.getItem('dineai_guest_token') : null;
+    if (!guestToken) return false;
+    const shortToken = guestToken.slice(0, 8);
+    return payments.some((p) => p.payment_method && p.payment_method.includes(`Guest-${shortToken}`));
+  }, [payments]);
   
   // ── OPTIMISTIC UI: Remove React useTransition blocking ─────────────────
   // By hardcoding isPending to false and instantly invoking startTransition,
@@ -40,6 +62,13 @@ export default function CheckoutButton({
   const [showSplitSelector, setShowSplitSelector] = useState(false);
   const [splitCount, setSplitCount] = useState(2);
   const [orderSuccess, setOrderSuccess] = useState(false);
+
+  // Automatically sync splitCount with the active split count if it exists
+  React.useEffect(() => {
+    if (activeSplitCount) {
+      setSplitCount(activeSplitCount);
+    }
+  }, [activeSplitCount]);
   
   const [selectedTip, setSelectedTip] = useState<number>(0);
   const [customTipAmount, setCustomTipAmount] = useState<string>('');
@@ -204,7 +233,7 @@ export default function CheckoutButton({
           await safeRouteToKDS(orderResult.orderedItems);
         }
 
-        const result = await initiateSplitPayment(session_id, tableNumber, splitCount, getTipAmountForMode('split'));
+        const result = await initiateSplitPayment(session_id, tableNumber, guestToken, splitCount, getTipAmountForMode('split'));
 
         if (result.success && result.paymentData) {
           setIsModalOpen(false);
@@ -384,6 +413,10 @@ export default function CheckoutButton({
 
   const splitShareAmount = total / splitCount;
 
+  if (totalPaid >= (total - 0.01) && !hasAddedItems && !renderButton) {
+    return null;
+  }
+
   return (
     <div className="w-full space-y-3 font-sans">
       {error && (
@@ -416,7 +449,25 @@ export default function CheckoutButton({
       <div className="fixed bottom-0 w-full max-w-md mx-auto left-0 right-0 z-50 bg-[#1C1F26]/90 backdrop-blur-md border-t border-white/10 px-6 py-3 pb-safe flex items-center justify-between gap-4 animate-slide-up" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
         
         <div className="flex flex-col select-none shrink-0 pr-2">
-          {totalPaid > 0 ? (
+          {hasPaidShare ? (
+            <>
+              <span className="text-[9px] sm:text-[10px] text-emerald-400 font-bold uppercase tracking-wider mb-0.5 animate-pulse flex items-center gap-1 select-none">
+                ✓ Share Paid
+              </span>
+              <span className="text-base sm:text-lg font-bold text-white tracking-tight leading-none whitespace-nowrap">
+                Rs. {(total / activeSplitCount).toFixed(2)}
+              </span>
+            </>
+          ) : activeSplitCount ? (
+            <>
+              <span className="text-[9px] sm:text-[10px] text-neutral-400 font-semibold uppercase tracking-wider mb-0.5">
+                Your Share ({activeSplitCount}-way Split)
+              </span>
+              <span className="text-base sm:text-lg font-bold text-white tracking-tight leading-none whitespace-nowrap">
+                Rs. {(total / activeSplitCount).toFixed(2)}
+              </span>
+            </>
+          ) : totalPaid > 0 ? (
             <>
               <span className="text-[9px] sm:text-[10px] text-neutral-400 font-semibold uppercase tracking-wider mb-0.5">
                 Remaining
@@ -443,7 +494,7 @@ export default function CheckoutButton({
             disabled={isPending}
             className="bg-[#FF5A26] hover:bg-[#FF6B3D] shadow-[0_0_15px_rgba(255,90,38,0.25)] rounded-xl px-3.5 sm:px-4 py-2.5 text-white font-bold text-xs sm:text-[13px] whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 select-none flex items-center justify-center min-w-0"
           >
-            {isPending ? 'Processing...' : (hasAddedItems ? 'Confirm Order' : 'Proceed to Checkout')}
+            {isPending ? 'Processing...' : (hasAddedItems ? 'Confirm Order' : hasPaidShare ? 'Pay for Others' : 'Proceed to Checkout')}
           </button>
         </div>
       </div>
@@ -510,7 +561,27 @@ export default function CheckoutButton({
                   </div>
                 </div>
 
-                {totalPaid > 0 ? (
+                {activeSplitCount ? (
+                  <>
+                    <button
+                      onClick={handlePaySplitShare}
+                      disabled={isPending}
+                      className="w-full bg-[#FF5A26] hover:bg-[#FF6B3D] text-white text-[13px] font-semibold tracking-wide rounded-[14px] py-2.5 active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(255,90,38,0.2)] select-none border border-transparent disabled:opacity-50"
+                    >
+                      {isPending ? 'Processing...' : `Pay Your Split Share (Rs. ${(splitShareAmount + getTipAmountForMode('split')).toFixed(2)})`}
+                    </button>
+
+                    {totalPaid > 0 && Math.max(0, total - totalPaid) > 0.01 && (
+                      <button
+                        onClick={handlePayRemainingBalance}
+                        disabled={isPending}
+                        className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50"
+                      >
+                        {isPending ? 'Processing...' : `Pay Full Remaining (Rs. ${(Math.max(0, total - totalPaid) + getTipAmountForMode('remaining')).toFixed(2)})`}
+                      </button>
+                    )}
+                  </>
+                ) : totalPaid > 0 ? (
                   <>
                     <button
                       onClick={handlePayRemainingBalance}
@@ -608,7 +679,7 @@ export default function CheckoutButton({
                 <div className="w-full bg-white/5 rounded-xl p-3 border border-white/5 space-y-1 font-sans">
                   <div className="flex justify-between text-[11px] text-neutral-400 font-semibold uppercase">
                     <span>Total Bill:</span>
-                    <span>Rs. {(total + 2.00).toFixed(2)}</span>
+                    <span>Rs. {total.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-[11px] text-neutral-400 font-semibold uppercase">
                     <span>Your Share:</span>

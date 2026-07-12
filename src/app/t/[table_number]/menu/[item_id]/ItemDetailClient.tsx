@@ -109,6 +109,14 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
     return () => { document.documentElement.removeAttribute('data-theme'); };
   }, []);
 
+  // Redirect to join page if not joined (no guest token in localStorage)
+  useEffect(() => {
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) {
+      window.location.href = `/t/${tableNumber}`;
+    }
+  }, [tableNumber]);
+
   // Cart fetch
   useEffect(() => {
     async function fetchCart() {
@@ -231,12 +239,8 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
     try {
       await addToCart({ sessionId, guestToken, itemId: item.id, quantity });
       
-      if (type === 'order') {
+      if (type === 'order' || type === 'add') {
         router.push(`/t/${tableNumber}/cart`);
-      } else {
-        router.push(`/t/${tableNumber}/menu`, {
-          transitionTypes: ['nav-back'],
-        });
       }
     } catch (err) {
       console.error('Failed to sync cart item:', err);

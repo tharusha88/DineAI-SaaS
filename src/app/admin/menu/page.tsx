@@ -40,6 +40,7 @@ export default function MenuManagerPage() {
           available: item.available ?? true,
           popular: item.popular ?? false,
           image: item.image_url || '',
+          time: item.time || '15 min',
         }));
         setItems(mappedItems);
       }
@@ -136,6 +137,7 @@ export default function MenuManagerPage() {
             image_url: itemData.image || '',
             available: itemData.available,
             popular: itemData.popular,
+            time: itemData.time,
           })
           .eq('id', itemData.id);
 
@@ -156,6 +158,7 @@ export default function MenuManagerPage() {
             image_url: itemData.image || '',
             available: itemData.available,
             popular: itemData.popular || false,
+            time: itemData.time || '15 min',
           });
 
         if (error) {

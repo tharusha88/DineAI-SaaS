@@ -71,6 +71,14 @@ export default function MenuClient({ tableNumber, sessionId, menuItems }: MenuCl
     return () => { document.documentElement.removeAttribute('data-theme'); };
   }, []);
 
+  // Redirect to join page if not joined (no guest token in localStorage)
+  useEffect(() => {
+    const guestToken = localStorage.getItem('dineai_guest_token');
+    if (!guestToken) {
+      window.location.href = `/t/${tableNumber}`;
+    }
+  }, [tableNumber]);
+
   // Fetch cart on mount
   useEffect(() => {
     async function fetchCart() {

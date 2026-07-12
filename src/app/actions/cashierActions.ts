@@ -47,7 +47,7 @@ export async function requestManualPayment(session_id: string, guest_token: stri
     });
 
     // Add standard delivery fee
-    totalAmount += 2.00;
+    totalAmount += 100.00;
 
     // Get table_id for this session
     const { data: session, error: sessionError } = await supabaseAdmin
