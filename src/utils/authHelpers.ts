@@ -6,6 +6,10 @@ export type StaffRole = 'admin' | 'waiter' | 'cashier' | 'kds';
  * Returns the current Supabase Auth user, or null if not logged in.
  */
 export async function getCurrentUser() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.user) {
+    return session.user;
+  }
   const { data: { user } } = await supabase.auth.getUser();
   return user;
 }
