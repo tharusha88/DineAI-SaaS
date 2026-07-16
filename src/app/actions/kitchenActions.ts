@@ -66,23 +66,28 @@ export async function processOrderToKDS(
                 return { success: false, error: 'Failed to retrieve kitchen staff details.' };
             }
 
-            if (!chefs || chefs.length === 0) {
-                return { success: false, error: 'No online chefs are currently available.' };
+            let selectedChefId = null;
+            let incrementChef = false;
+            let currentWeight = 0;
+
+            if (chefs && chefs.length > 0) {
+                // Filter them to check if culinary_tags contains the itemCategory.
+                let matchingChefs = chefs.filter(chef =>
+                    chef.culinary_tags && chef.culinary_tags.includes(itemCategory)
+                );
+
+                // If no chef matches the tag, fallback to all online chefs.
+                if (matchingChefs.length === 0) {
+                    matchingChefs = chefs;
+                }
+
+                // From this pool, select the chef with the lowest current_queue_weight.
+                matchingChefs.sort((a, b) => (a.current_queue_weight || 0) - (b.current_queue_weight || 0));
+                const selectedChef = matchingChefs[0];
+                selectedChefId = selectedChef.id;
+                currentWeight = selectedChef.current_queue_weight || 0;
+                incrementChef = true;
             }
-
-            // Filter them to check if culinary_tags contains the itemCategory.
-            let matchingChefs = chefs.filter(chef =>
-                chef.culinary_tags && chef.culinary_tags.includes(itemCategory)
-            );
-
-            // If no chef matches the tag, fallback to all online chefs.
-            if (matchingChefs.length === 0) {
-                matchingChefs = chefs;
-            }
-
-            // From this pool, select the chef with the lowest current_queue_weight.
-            matchingChefs.sort((a, b) => (a.current_queue_weight || 0) - (b.current_queue_weight || 0));
-            const selectedChef = matchingChefs[0];
 
             // Create a new row in cooking_batches with status = 'pending', the initial total_quantity, and the selected chef_id.
             const { data: newBatch, error: createBatchError } = await supabase
@@ -90,7 +95,7 @@ export async function processOrderToKDS(
                 .insert({
                     item_id: itemId,
                     total_quantity: quantity,
-                    chef_id: selectedChef.id,
+                    chef_id: selectedChefId,
                     status: 'pending'
                 })
                 .select('id')
@@ -101,16 +106,18 @@ export async function processOrderToKDS(
                 return { success: false, error: 'Failed to create new cooking batch.' };
             }
 
-            // Increment that selected chef's current_queue_weight by 1 in kitchen_staff.
-            const { error: incrementChefError } = await supabase
-                .from('kitchen_staff')
-                .update({ current_queue_weight: (selectedChef.current_queue_weight || 0) + 1 })
-                .eq('id', selectedChef.id);
+            if (incrementChef && selectedChefId) {
+                // Increment that selected chef's current_queue_weight by 1 in kitchen_staff.
+                const { error: incrementChefError } = await supabase
+                    .from('kitchen_staff')
+                    .update({ current_queue_weight: currentWeight + 1 })
+                    .eq('id', selectedChefId);
 
-            if (incrementChefError) {
-                console.error('Error incrementing chef queue weight:', incrementChefError);
-                return { success: false, error: 'Failed to update chef workload queue.' };
+                if (incrementChefError) {
+                    console.error('Error incrementing chef queue weight:', incrementChefError);
+                }
             }
+
 
             // Update cart_items for this cartItemId to link it to the new batch_id and set its status to 'ordered'.
             const { error: updateCartItemError } = await supabase
