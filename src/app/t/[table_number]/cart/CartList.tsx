@@ -65,20 +65,27 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
   const router = useRouter();
   const [cartItems, setCartItems] = useState<CartItem[]>(initialCartItems);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [currentGuestId, setCurrentGuestId] = useState<string | null>(null);
+  const [guestCount, setGuestCount] = useState<number>(1);
 
-  // Redirect to success page if all ordered/served items are fully paid (paid session)
+  // Redirect to success page if all ordered/served items are fully paid for this guest (paid session)
   useEffect(() => {
-    const hasOrderedOrServedPaid = cartItems.some(
+    if (!currentGuestId) return;
+
+    const myCartItems = cartItems.filter((item) => item.guest_id === currentGuestId);
+    if (myCartItems.length === 0) return;
+
+    const hasOrderedOrServedPaid = myCartItems.some(
       (item) => ['ordered', 'served'].includes(item.status) && item.is_paid
     );
-    const hasUnpaidActive = cartItems.some(
+    const hasUnpaidActive = myCartItems.some(
       (item) => item.status === 'added' || (['ordered', 'served'].includes(item.status) && !item.is_paid)
     );
     
     if (hasOrderedOrServedPaid && !hasUnpaidActive) {
       router.push(`/t/${tableNumber}/success`);
     }
-  }, [cartItems, tableNumber, router]);
+  }, [cartItems, currentGuestId, tableNumber, router]);
 
   // Redirect to join page if not joined (no guest token in localStorage)
   useEffect(() => {
@@ -185,8 +192,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
     };
   }, [sessionId]);
 
-  const [currentGuestId, setCurrentGuestId] = useState<string | null>(null);
-  const [guestCount, setGuestCount] = useState<number>(1);
+
 
   // 3. Fetch guest ID and count
   useEffect(() => {

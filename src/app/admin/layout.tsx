@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/components/ThemeProvider';
 import Sidebar from '@/components/admin/Sidebar';
 import TopHeader from '@/components/admin/TopHeader';
 import { getCurrentUser, getUserRole } from '@/utils/authHelpers';
+import { supabase } from '@/utils/supabase/client';
 
 export default function AdminLayout({
   children,
@@ -25,16 +26,66 @@ export default function AdminLayout({
     setMounted(true);
     if (isAuthPage) return;
 
+    let active = true;
+
     const checkAuth = async () => {
-      const user = await getCurrentUser();
-      const role = getUserRole(user);
-      if (!user || role !== 'admin') {
-        router.replace('/admin/login');
-      } else {
-        setAuthorized(true);
+      // 1. Get session (fast localStorage lookup)
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!active) return;
+
+      if (session?.user) {
+        const role = getUserRole(session.user);
+        if (role === 'admin') {
+          setAuthorized(true);
+          return;
+        }
       }
+
+      // 2. Fetch user directly from network fallback
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!active) return;
+
+      if (user) {
+        const role = getUserRole(user);
+        if (role === 'admin') {
+          setAuthorized(true);
+          return;
+        }
+      }
+
+      // 3. Listen to auth state transitions
+      let resolved = false;
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+        if (!active) return;
+        if (newSession?.user) {
+          const role = getUserRole(newSession.user);
+          if (role === 'admin') {
+            resolved = true;
+            setAuthorized(true);
+            subscription.unsubscribe();
+            return;
+          }
+        }
+        if (event === 'INITIAL_SESSION' && !newSession) {
+          resolved = true;
+          router.replace('/admin/login');
+          subscription.unsubscribe();
+        }
+      });
+
+      // 4. Fallback timeout to prevent blank screens
+      setTimeout(() => {
+        if (!active || resolved) return;
+        subscription.unsubscribe();
+        router.replace('/admin/login');
+      }, 1200);
     };
+
     checkAuth();
+
+    return () => {
+      active = false;
+    };
   }, [router, isAuthPage]);
 
   // Prevent hydration errors by not rendering on server

@@ -667,6 +667,9 @@ export async function recordPayHereReturn(
        });
 
     if (insertError) {
+      if (insertError.code === '23505') {
+        return { success: true, alreadyRecorded: true };
+      }
       console.error('Error inserting payment from return URL:', insertError);
       return { success: false, error: 'Failed to record payment.' };
     }

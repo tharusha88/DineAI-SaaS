@@ -110,6 +110,9 @@ export async function POST(req: NextRequest) {
       }
 
       if (paymentError) {
+        if ((paymentError as any).code === '23505') {
+          return NextResponse.json({ success: true, message: 'Already processed' }, { status: 200 });
+        }
         console.error('Error inserting/updating payment:', paymentError);
         return NextResponse.json({ error: 'Failed to record payment' }, { status: 500 });
       }
@@ -155,6 +158,53 @@ export async function POST(req: NextRequest) {
           .update({ is_paid: true })
           .eq('session_id', sessionId)
           .eq('is_paid', false);
+      } else if (custom_2 === 'SPLIT') {
+        // Fetch cart items for this session
+        const { data: cartItems } = await supabaseAdmin
+          .from('cart_items')
+          .select('item_id, quantity, status')
+          .eq('session_id', sessionId)
+          .in('status', ['added', 'ordered', 'served']);
+
+        // Fetch menu items to calculate total bill
+        const { data: menuItems } = await supabaseAdmin
+          .from('menu_items')
+          .select('id, price');
+
+        let totalBillAmount = 0;
+        if (cartItems && menuItems) {
+          for (const item of cartItems) {
+            const menu = menuItems.find((m) => m.id === item.item_id);
+            if (menu) totalBillAmount += Number(menu.price) * item.quantity;
+          }
+        }
+        totalBillAmount += 100.00; // delivery fee
+
+        // Fetch all payments recorded for the session
+        const { data: totalPayments } = await supabaseAdmin
+          .from('payments')
+          .select('amount')
+          .eq('session_id', sessionId);
+
+        const accumulatedPaid = (totalPayments || []).reduce((s, p) => s + Number(p.amount), 0);
+
+        // If fully paid, mark all cart items as paid
+        if (accumulatedPaid >= (totalBillAmount - 0.05)) {
+          await supabaseAdmin
+            .from('cart_items')
+            .update({ is_paid: true })
+            .eq('session_id', sessionId)
+            .eq('is_paid', false);
+
+          // Check if all items are served to close the session
+          const allServed = cartItems && cartItems.length > 0 && cartItems.every(item => item.status === 'served');
+          if (allServed) {
+            await supabaseAdmin
+              .from('sessions')
+              .update({ is_active: false, status: 'completed' })
+              .eq('id', sessionId);
+          }
+        }
       }
       
       // Update session total_paid_amount (trigger will handle this, or we can just let SuccessClient calculate it)

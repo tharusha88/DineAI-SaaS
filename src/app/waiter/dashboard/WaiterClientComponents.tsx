@@ -118,16 +118,66 @@ export default function WaiterClientDashboard({ initialCalls, initialBatches }: 
 
     // Auth guard — redirect to waiter login if not authenticated
     useEffect(() => {
+        let active = true;
+
         const checkAuth = async () => {
-            const user = await getCurrentUser();
-            const role = getUserRole(user);
-            if (!user || role !== 'waiter') {
-                router.replace('/waiter/login');
-            } else {
-                setAuthChecked(true);
+            // 1. Get session (fast localStorage lookup)
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!active) return;
+
+            if (session?.user) {
+                const role = getUserRole(session.user);
+                if (role === 'waiter') {
+                    setAuthChecked(true);
+                    return;
+                }
             }
+
+            // 2. Fetch user directly from network fallback
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!active) return;
+
+            if (user) {
+                const role = getUserRole(user);
+                if (role === 'waiter') {
+                    setAuthChecked(true);
+                    return;
+                }
+            }
+
+            // 3. Listen to auth state transitions
+            let resolved = false;
+            const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+                if (!active) return;
+                if (newSession?.user) {
+                    const role = getUserRole(newSession.user);
+                    if (role === 'waiter') {
+                        resolved = true;
+                        setAuthChecked(true);
+                        subscription.unsubscribe();
+                        return;
+                    }
+                }
+                if (event === 'INITIAL_SESSION' && !newSession) {
+                    resolved = true;
+                    router.replace('/waiter/login');
+                    subscription.unsubscribe();
+                }
+            });
+
+            // 4. Fallback timeout to prevent blank screens
+            setTimeout(() => {
+                if (!active || resolved) return;
+                subscription.unsubscribe();
+                router.replace('/waiter/login');
+            }, 1200);
         };
+
         checkAuth();
+
+        return () => {
+            active = false;
+        };
     }, [router]);
 
     // Ref to store latest soundEnabled state to bypass stale closure issues in subscriptions and intervals
