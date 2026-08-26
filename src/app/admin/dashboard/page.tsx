@@ -1,6 +1,7 @@
 import React from 'react';
 import LiveTableGrid from '@/components/admin/LiveTableGrid';
 import SalesAnalytics from '@/components/admin/SalesAnalytics';
+import PredictiveDemandCard from '@/components/admin/PredictiveDemandCard';
 import { createServerClient } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -36,7 +37,7 @@ export default async function DashboardPage() {
   });
 
   return (
-    <div className="space-y-3 pb-6 select-none">
+    <div className="space-y-6 pb-6 select-none">
       {/* Dynamic Sales Analytics Charts, Cards and lists */}
       <section>
         <SalesAnalytics
@@ -49,6 +50,11 @@ export default async function DashboardPage() {
           totalTablesCount={totalTablesCount}
           currentDate={currentDate}
         />
+      </section>
+
+      {/* AI Predictive Demand Forecasting */}
+      <section>
+        <PredictiveDemandCard />
       </section>
 
       {/* Live Table status map */}

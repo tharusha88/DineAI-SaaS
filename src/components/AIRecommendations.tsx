@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { addToCart } from '@/app/actions/cartActions';
 import { supabase } from '@/utils/supabase/client';
 import useSWR from 'swr';
+import { getGuestProfile } from '@/utils/analyticsTracking';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface MenuItem {
@@ -121,12 +122,15 @@ export default function AIRecommendations({
     const excludedSet = new Set([...(currentItem ? [currentItem.id] : []), ...excludeIds]);
     const availableMenu = allMenuItems.filter(m => !excludedSet.has(m.id));
 
+    const guestProfile = getGuestProfile();
+
     const res = await fetch('/api/recommend', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         cartItems: effectiveCart,
         menuData: availableMenu,
+        guestProfile,
       }),
     });
 
