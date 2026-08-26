@@ -57,15 +57,21 @@ export async function POST(req: Request) {
       description: item.description || '',
     }));
 
-    // Construct the System Prompt (The Magic)
+    const guestProfile = body.guestProfile || {};
+
+    // Construct the System Prompt (The Magic with Guest Profiling Matrix)
     const systemPrompt = `
 You are a Michelin-star chef and expert sommelier. Your goal is to analyze the flavor profiles 
 (sweet, savory, acidic, rich, umami, etc.) of the user's current order and select EXACTLY TWO 
 highly complementary items from the available menu to recommend as an upsell.
 
+Guest Dietary Preferences & Profile:
+- Dietary Preferences: ${JSON.stringify(guestProfile.dietaryPreferences || [])}
+- Preferred Categories: ${JSON.stringify(guestProfile.categoryClicks || {})}
+
 Rules:
 1. You MUST select exactly TWO items from the provided available menu.
-2. The items you select should perfectly balance or complement the current order. (e.g., if the user ordered a rich, heavy burger, suggest an acidic/refreshing drink to cut through the richness. If they ordered a light salad, suggest a complementary protein or a light wine).
+2. The items you select should perfectly balance or complement the current order while honoring any dietary preferences.
 3. Do not recommend items the user already has in their cart.
 4. You MUST return your response in STRICT JSON format matching the schema below.
 5. Provide a short, elegant 1-sentence micro-copy reason explaining WHY it pairs well.

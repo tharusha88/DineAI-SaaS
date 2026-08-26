@@ -18,7 +18,7 @@ export async function getCachedTable(table_number: string) {
   const { data, error } = await supabaseAdmin
     .from('tables')
     .select('id')
-    .ilike('table_number', table_number)
+    .eq('table_number', normalizedKey)
     .maybeSingle();
 
   if (error || !data) {

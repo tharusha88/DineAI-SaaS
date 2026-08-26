@@ -2,10 +2,12 @@
 
 import React, { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import Link from 'next/link';
 import { placeOrder, recordPayment, finalizeMyItemsPayment } from '@/app/actions/cartActions';
 import { initiateFullPayment, initiateSplitPayment, initiateRemainingPayment, initiateMyItemsPayment } from '@/app/actions/paymentActions';
 import { requestManualPayment } from '@/app/actions/cashierActions';
 import { processOrderToKDS } from '@/app/actions/kitchenActions';
+import LankaQRModal from '@/components/LankaQRModal';
 
 interface CheckoutButtonProps {
   session_id: string;
@@ -28,7 +30,9 @@ export default function CheckoutButton({
 }: CheckoutButtonProps) {
   const router = useRouter();
   const params = useParams();
+  const tableNumber = params?.table_number as string;
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isLankaQROpen, setIsLankaQROpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualPaySuccess, setManualPaySuccess] = useState(false);
   
@@ -489,6 +493,12 @@ export default function CheckoutButton({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 justify-end">
+          <Link
+            href={`/t/${tableNumber}/menu`}
+            className="bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl px-3 sm:px-3.5 py-2.5 text-white font-bold text-xs sm:text-[13px] whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer select-none flex items-center justify-center min-w-0"
+          >
+            Add More
+          </Link>
           <button
             onClick={hasAddedItems ? handleSendToKitchen : handleCheckoutClick}
             disabled={isPending}
@@ -641,13 +651,25 @@ export default function CheckoutButton({
                   </>
                 )}
 
-                <button
-                  onClick={handlePayManually}
-                  disabled={isPending}
-                  className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[13px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50"
-                >
-                  {isPending ? 'Processing...' : 'Pay Manually'}
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => {
+                      setIsModalOpen(false);
+                      setIsLankaQROpen(true);
+                    }}
+                    className="w-full bg-[#FF5A26]/10 border border-[#FF5A26]/30 hover:bg-[#FF5A26]/20 text-[#FF5A26] rounded-[14px] py-2.5 text-[12px] font-bold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none flex items-center justify-center gap-1.5"
+                  >
+                    <span>Pay via LANKAQR</span>
+                  </button>
+
+                  <button
+                    onClick={handlePayManually}
+                    disabled={isPending}
+                    className="w-full bg-white/5 border border-white/5 hover:bg-white/10 text-white/90 rounded-[14px] py-2.5 text-[12px] font-semibold tracking-wide active:scale-[0.98] transition-all cursor-pointer text-center select-none disabled:opacity-50"
+                  >
+                    {isPending ? 'Processing...' : 'Pay Manually'}
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="flex flex-col items-center mt-3 space-y-4">
@@ -730,6 +752,19 @@ export default function CheckoutButton({
           </div>
         </div>
       )}
+
+      {/* Dynamic LANKAQR Modal */}
+      <LankaQRModal
+        isOpen={isLankaQROpen}
+        onClose={() => setIsLankaQROpen(false)}
+        amount={totalPaid > 0 ? Math.max(0, total - totalPaid) : total}
+        tableNumber={tableNumber || '1'}
+        sessionId={session_id}
+        onPaymentSuccess={() => {
+          recordPayment(session_id, localStorage.getItem('dineai_guest_token') || '', total);
+          router.push(`/t/${tableNumber}/success`);
+        }}
+      />
     </div>
   );
 }

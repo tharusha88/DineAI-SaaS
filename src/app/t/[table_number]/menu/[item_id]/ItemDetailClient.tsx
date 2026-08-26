@@ -20,6 +20,7 @@ import {
 import { addToCart } from '@/app/actions/cartActions';
 import { getMenuItemReviews, submitMenuItemReview } from '@/app/actions/reviewActions';
 import { supabase } from '@/utils/supabase/client';
+import { useRealtimeTable } from '@/hooks/useRealtimeTable';
 import CallWaiterButton from '@/components/CallWaiterButton';
 import dynamic from 'next/dynamic';
 
@@ -126,25 +127,13 @@ export default function ItemDetailClient({ item, sessionId, tableNumber }: ItemD
     fetchCart();
   }, [sessionId]);
 
-  // Realtime cart sync
-  useEffect(() => {
-    const channel = supabase
-      .channel(`cart_items_item_details_${sessionId}`)
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'cart_items',
-        filter: `session_id=eq.${sessionId}`,
-      }, (payload) => {
-        const { eventType, new: newRecord, old: oldRecord } = payload;
-        if (eventType === 'INSERT') {
-          setCartItems((prev) => prev.some((c) => c.id === newRecord.id) ? prev : [...prev, newRecord as CartItem]);
-        } else if (eventType === 'UPDATE') {
-          setCartItems((prev) => prev.map((c) => (c.id === newRecord.id ? (newRecord as CartItem) : c)));
-        } else if (eventType === 'DELETE') {
-          setCartItems((prev) => prev.filter((c) => c.id !== oldRecord.id));
-        }
-      }).subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [sessionId]);
+  // Realtime cart sync — centralized hook (static channel, proper cleanup)
+  useRealtimeTable<CartItem>(
+    `cart_items_item_details_${sessionId}`,
+    'cart_items',
+    `session_id=eq.${sessionId}`,
+    setCartItems
+  );
 
   const cartCount = useMemo(() => {
     return cartItems.filter((c) => c.status === 'added').reduce((sum, c) => sum + c.quantity, 0);

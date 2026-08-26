@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { ShoppingCart, ChevronRight, ArrowRight } from 'lucide-react';
 import { supabase } from '@/utils/supabase/client';
+import { useRealtimeTable } from '@/hooks/useRealtimeTable';
 
 interface CartItem {
   id: string;
@@ -39,27 +40,13 @@ export default function FloatingCartBar({ session_id, menuItems, tableNumber }: 
     fetchCart();
   }, [session_id]);
 
-  useEffect(() => {
-    const channel = supabase
-      .channel(`cart_items_realtime_${session_id}_${Math.random().toString(36).slice(2)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cart_items', filter: `session_id=eq.${session_id}` },
-        (payload) => {
-          const { eventType, new: newRecord, old: oldRecord } = payload;
-          if (eventType === 'INSERT') {
-            setCartItems((prev) => prev.some((item) => item.id === newRecord.id) ? prev : [...prev, newRecord as CartItem]);
-          } else if (eventType === 'UPDATE') {
-            setCartItems((prev) => prev.map((item) => (item.id === newRecord.id ? (newRecord as CartItem) : item)));
-          } else if (eventType === 'DELETE') {
-            setCartItems((prev) => prev.filter((item) => item.id !== oldRecord.id));
-          }
-        }
-      ).subscribe();
-    return () => {
-      setTimeout(() => {
-        supabase.removeChannel(channel);
-      }, 0);
-    };
-  }, [session_id]);
+  // Realtime cart sync — uses centralized hook (no Math.random, no setTimeout leak)
+  useRealtimeTable<CartItem>(
+    `floating_cart_${session_id}`,
+    'cart_items',
+    `session_id=eq.${session_id}`,
+    setCartItems
+  );
 
   const totals = useMemo(() => {
     let totalItems = 0;

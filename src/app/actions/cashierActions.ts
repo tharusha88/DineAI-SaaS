@@ -1,6 +1,5 @@
 'use server';
 
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '@/utils/supabase/admin';
 import { placeOrder } from './cartActions';
 
@@ -26,16 +25,27 @@ export async function requestManualPayment(session_id: string, guest_token: stri
       return { success: false, error: 'No unpaid items found.' };
     }
 
-    // Fetch prices from menu_items
+    // Fetch prices and session details in parallel (independent queries)
     const itemIds = unpaidItems.map(item => item.item_id);
-    const { data: menuItems, error: menuError } = await supabaseAdmin
-      .from('menu_items')
-      .select('id, price')
-      .in('id', itemIds);
+    const [{ data: menuItems, error: menuError }, { data: session, error: sessionError }] = await Promise.all([
+      supabaseAdmin
+        .from('menu_items')
+        .select('id, price')
+        .in('id', itemIds),
+      supabaseAdmin
+        .from('sessions')
+        .select('table_id')
+        .eq('id', session_id)
+        .single(),
+    ]);
 
     if (menuError || !menuItems) {
       console.error('Error fetching menu items:', menuError);
       return { success: false, error: 'Failed to calculate total.' };
+    }
+
+    if (sessionError || !session) {
+      return { success: false, error: 'Session not found.' };
     }
 
     let totalAmount = 0;
@@ -48,17 +58,6 @@ export async function requestManualPayment(session_id: string, guest_token: stri
 
     // Add standard delivery fee
     totalAmount += 100.00;
-
-    // Get table_id for this session
-    const { data: session, error: sessionError } = await supabaseAdmin
-      .from('sessions')
-      .select('table_id')
-      .eq('id', session_id)
-      .single();
-
-    if (sessionError || !session) {
-      return { success: false, error: 'Session not found.' };
-    }
 
     // Check if there's already a pending request for this session to avoid duplicates
     const { data: existingRequest } = await supabaseAdmin
@@ -100,19 +99,8 @@ export async function requestManualPayment(session_id: string, guest_token: stri
 
 export async function markCashierRequestPaid(request_id: string) {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!supabaseUrl || !supabaseServiceRoleKey) {
-      throw new Error('Supabase URL or Service Role Key is missing.');
-    }
-
-    const supabaseAdminClient = createClient(supabaseUrl, supabaseServiceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-
     // 1. Get request details
-    const { data: request, error: fetchError } = await supabaseAdminClient
+    const { data: request, error: fetchError } = await supabaseAdmin
       .from('cashier_requests')
       .select('session_id, amount')
       .eq('id', request_id)
@@ -123,7 +111,7 @@ export async function markCashierRequestPaid(request_id: string) {
     }
 
     // 2. Mark cart_items as paid
-    const { error: updateItemsError } = await supabaseAdminClient
+    const { error: updateItemsError } = await supabaseAdmin
       .from('cart_items')
       .update({ is_paid: true })
       .eq('session_id', request.session_id)
@@ -135,7 +123,7 @@ export async function markCashierRequestPaid(request_id: string) {
     }
 
     // 3. Insert payment record
-    const { error: paymentError } = await supabaseAdminClient
+    const { error: paymentError } = await supabaseAdmin
       .from('payments')
       .insert({
         session_id: request.session_id,
@@ -148,7 +136,7 @@ export async function markCashierRequestPaid(request_id: string) {
     }
 
     // 4. Mark request completed
-    const { error: completeError } = await supabaseAdminClient
+    const { error: completeError } = await supabaseAdmin
       .from('cashier_requests')
       .update({ status: 'completed' })
       .eq('id', request_id);

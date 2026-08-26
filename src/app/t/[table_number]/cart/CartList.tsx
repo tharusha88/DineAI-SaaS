@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { updateCartItemQuantity } from '@/app/actions/cartActions';
 import { supabase } from '@/utils/supabase/client';
+import { useRealtimeTable } from '@/hooks/useRealtimeTable';
 import CheckoutButton from '@/components/CheckoutButton';
 import dynamic from 'next/dynamic';
 
@@ -100,49 +101,23 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
   const isPending = false;
   const startTransition = (fn: () => void) => fn();
 
-  // 1. Subscribe to Supabase Realtime changes on cart_items for this session
-  useEffect(() => {
-    const channel = supabase
-      .channel(`cart_items_page_${sessionId}_${Math.random().toString(36).slice(2)}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'cart_items',
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const { eventType, new: newRecord, old: oldRecord } = payload;
+  // Realtime cart_items sync — centralized hook (no Math.random, no setTimeout leak)
+  useRealtimeTable<CartItem>(
+    `cart_items_page_${sessionId}`,
+    'cart_items',
+    `session_id=eq.${sessionId}`,
+    setCartItems
+  );
 
-          if (eventType === 'INSERT') {
-            setCartItems((prev) => {
-              if (prev.some((item) => item.id === newRecord.id)) return prev;
-              return [...prev, newRecord as CartItem];
-            });
-          } else if (eventType === 'UPDATE') {
-            setCartItems((prev) =>
-              prev.map((item) => (item.id === newRecord.id ? (newRecord as CartItem) : item))
-            );
-          } else if (eventType === 'DELETE') {
-            setCartItems((prev) => {
-              const deletedId = oldRecord?.id;
-              if (!deletedId) return prev;
-              return prev.filter((item) => item.id !== deletedId);
-            });
-          }
-        }
-      )
-      .subscribe();
+  // Realtime payments sync — centralized hook
+  useRealtimeTable<Payment>(
+    `cart_payments_page_${sessionId}`,
+    'payments',
+    `session_id=eq.${sessionId}`,
+    setPayments
+  );
 
-    return () => {
-      setTimeout(() => {
-        supabase.removeChannel(channel);
-      }, 0);
-    };
-  }, [sessionId]);
-
-  // 2. Subscribe to payments changes for this session
+  // Fetch payments on mount (hook only handles realtime sync, not initial load)
   useEffect(() => {
     const fetchPayments = async () => {
       const { data, error } = await supabase
@@ -154,42 +129,6 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
       }
     };
     fetchPayments();
-
-    const channel = supabase
-      .channel(`cart_payments_page_${sessionId}_${Math.random().toString(36).slice(2)}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'payments',
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const { eventType, new: newRecord, old: oldRecord } = payload;
-          if (eventType === 'INSERT') {
-            setPayments((prev) => {
-              const newPayment = newRecord as any; // Cast as any or Payment to fix the build error
-              if (prev.some((p) => p.id === newPayment.id)) return prev;
-              return [...prev, newPayment];
-            });
-          } else if (eventType === 'UPDATE') {
-            setPayments((prev) =>
-              prev.map((p) => (p.id === newRecord.id ? (newRecord as any) : p))
-            );
-          } else if (eventType === 'DELETE') {
-            const deletedId = oldRecord?.id;
-            setPayments((prev) => prev.filter((p) => p.id !== deletedId));
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      setTimeout(() => {
-        supabase.removeChannel(channel);
-      }, 0);
-    };
   }, [sessionId]);
 
 
@@ -224,10 +163,11 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
     fetchGuestInfo();
   }, [sessionId]);
 
-  // 4. Subscribe to guests updates to keep count in sync
+  // Realtime guests sync — uses static channel name (no Math.random leak)
+  // Note: This doesn't follow the standard CRUD-to-array pattern so we use a direct subscription
   useEffect(() => {
     const channel = supabase
-      .channel(`cart_guests_${sessionId}_${Math.random().toString(36).slice(2)}`)
+      .channel(`cart_guests_${sessionId}`)
       .on(
         'postgres_changes',
         {
@@ -252,9 +192,7 @@ export default function CartList({ initialCartItems, menuItems, sessionId, table
       .subscribe();
 
     return () => {
-      setTimeout(() => {
-        supabase.removeChannel(channel);
-      }, 0);
+      supabase.removeChannel(channel);
     };
   }, [sessionId]);
 
