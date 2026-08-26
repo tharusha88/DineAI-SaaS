@@ -1,5 +1,5 @@
 import React from 'react';
-import { supabase } from '@/utils/supabase/client';
+import { supabaseAdmin } from '@/utils/supabase/admin';
 import JoinTableForm from './JoinTableForm';
 import GuestBranding from '@/components/GuestBranding';
 
@@ -12,11 +12,10 @@ interface PageProps {
 export default async function TablePage({ params }: PageProps) {
   const { table_number } = await params;
 
-  // 1. Fetch table details where table_number matches the URL parameter (case-insensitive)
-  const { data: table, error: tableError } = await supabase
+  const { data: table, error: tableError } = await supabaseAdmin
     .from('tables')
     .select('*')
-    .ilike('table_number', table_number)
+    .eq('table_number', table_number.toUpperCase())
     .maybeSingle();
 
   // 2. Render Sleek, Mobile-First 'Table Not Found' Error UI if table doesn't exist
@@ -56,8 +55,7 @@ export default async function TablePage({ params }: PageProps) {
     );
   }
 
-  // 3. Fetch the currently active session for this table (if any)
-  const { data: activeSession } = await supabase
+  const { data: activeSession } = await supabaseAdmin
     .from('sessions')
     .select('*')
     .eq('table_id', table.id)

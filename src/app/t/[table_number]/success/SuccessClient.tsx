@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/utils/supabase/client';
+import { useRealtimeTable } from '@/hooks/useRealtimeTable';
 import CallWaiterButton from '@/components/CallWaiterButton';
 import CheckoutButton from '@/components/CheckoutButton';
 import { recordPayHereReturn } from '@/app/actions/paymentActions';
@@ -85,46 +86,23 @@ export default function SuccessClient({
     if (savedName) setBrandName(savedName);
   }, []);
 
-  // Sync with Supabase Realtime to update status (e.g. from 'ordered' to 'served')
-  useEffect(() => {
-    const channel = supabase
-      .channel(`success_cart_changes_${sessionId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'cart_items',
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const { eventType, new: newRecord, old: oldRecord } = payload;
-          if (eventType === 'INSERT') {
-            setCartItems((prev) => {
-              if (prev.some((item) => item.id === newRecord.id)) return prev;
-              return [...prev, newRecord as CartItem];
-            });
-          } else if (eventType === 'UPDATE') {
-            setCartItems((prev) =>
-              prev.map((item) => (item.id === newRecord.id ? (newRecord as CartItem) : item))
-            );
-          } else if (eventType === 'DELETE') {
-            setCartItems((prev) => {
-              const deletedId = oldRecord?.id;
-              if (!deletedId) return prev;
-              return prev.filter((item) => item.id !== deletedId);
-            });
-          }
-        }
-      )
-      .subscribe();
+  // Realtime cart_items sync — centralized hook (static channel, proper cleanup)
+  useRealtimeTable<CartItem>(
+    `success_cart_changes_${sessionId}`,
+    'cart_items',
+    `session_id=eq.${sessionId}`,
+    setCartItems
+  );
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [sessionId]);
+  // Realtime payments sync — centralized hook
+  useRealtimeTable(
+    `success_payments_changes_${sessionId}`,
+    'payments',
+    `session_id=eq.${sessionId}`,
+    setPayments
+  );
 
-  // Fetch initial payments and subscribe to updates
+  // Fetch payments on mount (hook only handles realtime sync, not initial load)
   useEffect(() => {
     const fetchPayments = async () => {
       const { data, error } = await supabase
@@ -138,42 +116,6 @@ export default function SuccessClient({
       }
     };
     fetchPayments();
-
-    const channel = supabase
-      .channel(`success_payments_changes_${sessionId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'payments',
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload) => {
-          const { eventType, new: newRecord, old: oldRecord } = payload;
-          if (eventType === 'INSERT') {
-            setPayments((prev) => {
-              if (prev.some((p) => p.id === newRecord.id)) return prev;
-              return [...prev, newRecord];
-            });
-          } else if (eventType === 'UPDATE') {
-            setPayments((prev) =>
-              prev.map((p) => (p.id === newRecord.id ? newRecord : p))
-            );
-          } else if (eventType === 'DELETE') {
-            setPayments((prev) => {
-              const deletedId = oldRecord?.id;
-              if (!deletedId) return prev;
-              return prev.filter((p) => p.id !== deletedId);
-            });
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, [sessionId]);
 
   // Set the theme to obsidian on mount

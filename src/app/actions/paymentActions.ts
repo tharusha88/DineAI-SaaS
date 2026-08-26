@@ -33,12 +33,25 @@ export async function initiateFullPayment(
   tipAmount = 0
 ): Promise<InitiateFullPaymentResponse> {
   try {
-    // 1. Fetch ordered/added/served cart items
-    const { data: cartItems, error: cartError } = await supabaseAdmin
-      .from('cart_items')
-      .select('item_id, quantity')
-      .eq('session_id', session_id)
-      .in('status', ['added', 'ordered', 'served']);
+    // 1. Fetch cart items, menu items, and guests in parallel
+    const [
+      { data: cartItems, error: cartError },
+      { data: menuItems, error: menuError },
+      { data: guests },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from('cart_items')
+        .select('item_id, quantity')
+        .eq('session_id', session_id)
+        .in('status', ['added', 'ordered', 'served']),
+      supabaseAdmin
+        .from('menu_items')
+        .select('id, price'),
+      supabaseAdmin
+        .from('guests')
+        .select('nickname')
+        .eq('session_id', session_id),
+    ]);
 
     if (cartError) {
       console.error('Error fetching cart items for payment:', cartError);
@@ -49,17 +62,12 @@ export async function initiateFullPayment(
       return { success: false, error: 'No items found in this session.' };
     }
 
-    // 2. Fetch menu items strictly from database to calculate total amount
-    const { data: menuItems, error: menuError } = await supabaseAdmin
-      .from('menu_items')
-      .select('id, price');
-
     if (menuError || !menuItems) {
       console.error('Error fetching menu items for pricing:', menuError);
       return { success: false, error: 'Failed to retrieve menu pricing.' };
     }
 
-    // 3. Compute totalAmount
+    // 2. Compute totalAmount
     let totalAmount = 0;
     for (const item of cartItems) {
       const matchedMenu = menuItems.find((menu) => menu.id === item.item_id);
@@ -76,12 +84,12 @@ export async function initiateFullPayment(
     const deliveryFee = 100.00;
     const finalAmount = totalAmount + deliveryFee + tipAmount;
 
-    // 4. Retrieve PayHere environment credentials
+    // 3. Retrieve PayHere environment credentials
     const merchantId = process.env.NEXT_PUBLIC_PAYHERE_MERCHANT_ID || '1235647';
     const merchantSecret = process.env.PAYHERE_MERCHANT_SECRET || '';
     const currency = 'LKR';
 
-    // 5. Generate unique order ID and PayHere MD5 signature hash
+    // 4. Generate unique order ID and PayHere MD5 signature hash
     const order_id = `Order-Full-${session_id.slice(0, 8)}-${Date.now()}-Tip-${tipAmount}`;
     const formattedAmount = parseFloat(finalAmount.toString()).toFixed(2);
 
@@ -93,12 +101,6 @@ export async function initiateFullPayment(
 
     // Step 3: Hash the final string and make it uppercase
     const finalHash = crypto.createHash('md5').update(hashString).digest('hex').toUpperCase();
-
-    // 6. Fetch guest name details for payment metadata
-    const { data: guests } = await supabaseAdmin
-      .from('guests')
-      .select('nickname')
-      .eq('session_id', session_id);
 
     const guestNickname = guests && guests.length > 0 ? guests[0].nickname : 'Guest';
 

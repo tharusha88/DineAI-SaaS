@@ -1,6 +1,5 @@
 'use server';
 
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '@/utils/supabase/admin';
 
 interface AddToCartParams {
@@ -59,23 +58,8 @@ export async function addToCart({
 
 export async function placeOrder(session_id: string, guest_token: string) {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!supabaseUrl || !supabaseServiceRoleKey) {
-      throw new Error('Supabase URL or Service Role Key is missing.');
-    }
-
-    // Initialize the Supabase admin client
-    const supabaseAdminClient = createClient(supabaseUrl, supabaseServiceRoleKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    });
-
     // Verify the guest_token exists in the guests table for this session_id
-    const { data: guest, error: guestError } = await supabaseAdminClient
+    const { data: guest, error: guestError } = await supabaseAdmin
       .from('guests')
       .select('id')
       .eq('session_id', session_id)
@@ -91,8 +75,7 @@ export async function placeOrder(session_id: string, guest_token: string) {
       return { success: false, error: 'Guest session not found.' };
     }
 
-    // Fetch items that are currently in 'added' status before updating
-    const { data: addedItems, error: selectError } = await supabaseAdminClient
+    const { data: addedItems, error: selectError } = await supabaseAdmin
       .from('cart_items')
       .select('id, item_id, quantity')
       .eq('session_id', session_id)
@@ -104,7 +87,7 @@ export async function placeOrder(session_id: string, guest_token: string) {
     }
 
     // Execute an UPDATE query on cart_items: set status = 'ordered' where session_id = session_id and status = 'added'
-    const { error: updateError } = await supabaseAdminClient
+    const { error: updateError } = await supabaseAdmin
       .from('cart_items')
       .update({ status: 'ordered' })
       .eq('session_id', session_id)
@@ -118,7 +101,7 @@ export async function placeOrder(session_id: string, guest_token: string) {
     let orderedItems: any[] = [];
     if (addedItems && addedItems.length > 0) {
       const itemIds = addedItems.map(item => item.item_id);
-      const { data: menuItems, error: menuError } = await supabaseAdminClient
+      const { data: menuItems, error: menuError } = await supabaseAdmin
         .from('menu_items')
         .select('id, category')
         .in('id', itemIds);
@@ -227,15 +210,16 @@ export async function finalizePaymentAndOrder(session_id: string, guest_token: s
       return { success: false, error: 'Failed to update ordered/served status.' };
     }
 
-    // Also record a payment row for the full amount
-    const { data: cartItems } = await supabaseAdmin
-      .from('cart_items')
-      .select('item_id, quantity')
-      .eq('session_id', session_id);
-
-    const { data: menuItems } = await supabaseAdmin
-      .from('menu_items')
-      .select('id, price');
+    // Also record a payment row for the full amount — parallelize independent queries
+    const [{ data: cartItems }, { data: menuItems }] = await Promise.all([
+      supabaseAdmin
+        .from('cart_items')
+        .select('item_id, quantity')
+        .eq('session_id', session_id),
+      supabaseAdmin
+        .from('menu_items')
+        .select('id, price'),
+    ]);
 
     let totalBill = 100.00;
     if (cartItems && menuItems) {
@@ -355,16 +339,21 @@ export async function recordPayment(session_id: string, guest_token: string, amo
       console.error('Error updating status to ordered:', updateOrderError);
     }
 
-    // 4. Calculate total bill of all items in ['ordered', 'served']
-    const { data: cartItems } = await supabaseAdmin
-      .from('cart_items')
-      .select('item_id, quantity')
-      .eq('session_id', session_id)
-      .in('status', ['ordered', 'served']);
-
-    const { data: menuItems } = await supabaseAdmin
-      .from('menu_items')
-      .select('id, price');
+    // 4. Calculate total bill — parallelize independent queries
+    const [{ data: cartItems }, { data: menuItems }, { data: payments }] = await Promise.all([
+      supabaseAdmin
+        .from('cart_items')
+        .select('item_id, quantity')
+        .eq('session_id', session_id)
+        .in('status', ['ordered', 'served']),
+      supabaseAdmin
+        .from('menu_items')
+        .select('id, price'),
+      supabaseAdmin
+        .from('payments')
+        .select('amount')
+        .eq('session_id', session_id),
+    ]);
 
     let totalBill = 100.00; // start with delivery fee
     if (cartItems && menuItems) {
@@ -375,12 +364,6 @@ export async function recordPayment(session_id: string, guest_token: string, amo
         }
       }
     }
-
-    // 5. Get sum of all payments for the session
-    const { data: payments } = await supabaseAdmin
-      .from('payments')
-      .select('amount')
-      .eq('session_id', session_id);
 
     const totalPaid = (payments || []).reduce((sum, p) => sum + Number(p.amount), 0);
 
@@ -507,16 +490,21 @@ export async function finalizeMyItemsPayment(
       console.error('Error updating guest ordered/served items to paid:', updateOrderedServedError);
     }
 
-    // 5. Calculate total bill of all items in ['ordered', 'served']
-    const { data: cartItems } = await supabaseAdmin
-      .from('cart_items')
-      .select('item_id, quantity')
-      .eq('session_id', session_id)
-      .in('status', ['ordered', 'served']);
-
-    const { data: menuItems } = await supabaseAdmin
-      .from('menu_items')
-      .select('id, price');
+    // 5. Calculate total bill — parallelize independent queries
+    const [{ data: cartItems }, { data: menuItems }, { data: payments }] = await Promise.all([
+      supabaseAdmin
+        .from('cart_items')
+        .select('item_id, quantity')
+        .eq('session_id', session_id)
+        .in('status', ['ordered', 'served']),
+      supabaseAdmin
+        .from('menu_items')
+        .select('id, price'),
+      supabaseAdmin
+        .from('payments')
+        .select('amount')
+        .eq('session_id', session_id),
+    ]);
 
     let totalBill = 100.00;
     if (cartItems && menuItems) {
@@ -527,12 +515,6 @@ export async function finalizeMyItemsPayment(
         }
       }
     }
-
-    // 6. Get sum of all payments for the session
-    const { data: payments } = await supabaseAdmin
-      .from('payments')
-      .select('amount')
-      .eq('session_id', session_id);
 
     const totalPaid = (payments || []).reduce((sum, p) => sum + Number(p.amount), 0);
 

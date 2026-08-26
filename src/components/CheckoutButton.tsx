@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
+import Link from 'next/link';
 import { placeOrder, recordPayment, finalizeMyItemsPayment } from '@/app/actions/cartActions';
 import { initiateFullPayment, initiateSplitPayment, initiateRemainingPayment, initiateMyItemsPayment } from '@/app/actions/paymentActions';
 import { requestManualPayment } from '@/app/actions/cashierActions';
@@ -28,6 +29,7 @@ export default function CheckoutButton({
 }: CheckoutButtonProps) {
   const router = useRouter();
   const params = useParams();
+  const tableNumber = params?.table_number as string;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [manualPaySuccess, setManualPaySuccess] = useState(false);
@@ -489,6 +491,12 @@ export default function CheckoutButton({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 justify-end">
+          <Link
+            href={`/t/${tableNumber}/menu`}
+            className="bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl px-3 sm:px-3.5 py-2.5 text-white font-bold text-xs sm:text-[13px] whitespace-nowrap transition-all active:scale-[0.98] cursor-pointer select-none flex items-center justify-center min-w-0"
+          >
+            Add More
+          </Link>
           <button
             onClick={hasAddedItems ? handleSendToKitchen : handleCheckoutClick}
             disabled={isPending}
